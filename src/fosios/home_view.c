@@ -6,6 +6,7 @@
 #include "fosios/draw.h"
 #include "fosios/fonts.h"
 #include "fosios/motion.h"
+#include "radio/band.h"
 
 enum {
     DIAL_X = 120,
@@ -19,7 +20,10 @@ enum {
     ARC_HALF = 5400,
     LABEL_X = 16,
     LABEL_BASELINE = 49,
-    DOTS_Y = 306
+    DOTS_Y = 306,
+    RADIO_BAND_Y = 140,
+    RADIO_PIXELS = 8,
+    RADIO_REACH = 13
 };
 
 static const char *const SOURCE_NAMES[HOME_SOURCE_COUNT] = {
@@ -183,6 +187,53 @@ static void playlists_readout(const Readout *readout)
     text(readout, note, (Point){16, 180}, "EACH ONE IS ALSO A RADIO STATION");
 }
 
+static void radio_band(const Readout *readout, const HomeRadio *radio, int nearest)
+{
+    const Palette *palette = readout->view->palette;
+    canvas_fill_rect(readout->canvas, (Rect){16, RADIO_BAND_Y, 208, 1},
+                     faded(readout, palette->ink));
+    int32_t centre = radio->position / BAND_ONE;
+    for (int step = -RADIO_REACH; step <= RADIO_REACH; step++) {
+        bool major = (centre + step) % 5 == 0;
+        int height = major ? 10 : 5;
+        Color color = faded(readout, major ? palette->ink : palette->mute);
+        canvas_fill_rect(readout->canvas,
+                         (Rect){120 + step * RADIO_PIXELS, RADIO_BAND_Y - height, 1, height},
+                         color);
+    }
+    DrawText name = {.font = &FONT_FOSIOS_REGULAR_10, .color = palette->mute, .align = DRAW_CENTER};
+    for (int index = 0; index < radio->band.count; index++) {
+        int32_t away = band_station_position(index) - centre * BAND_ONE;
+        int x = 120 + (int)(away * RADIO_PIXELS / BAND_ONE);
+        if (index != nearest && x > 30 && x < 210) {
+            const Station *station = &radio->band.stations->list[radio->band.list[index]];
+            text(readout, name, (Point){x, RADIO_BAND_Y + 16}, station->name);
+        }
+    }
+    canvas_fill_rect(readout->canvas, (Rect){119, RADIO_BAND_Y - 18, 3, 24},
+                     faded(readout, palette->acc));
+}
+
+static void radio_readout(const Readout *readout)
+{
+    const HomeRadio *radio = &readout->view->radio;
+    const Palette *palette = readout->view->palette;
+    if (radio->band.count == 0) {
+        label(readout, "RADIO");
+        DrawText note = {.font = &FONT_FOSIOS_REGULAR_11, .color = palette->mute};
+        text(readout, note, (Point){16, 90}, "A station needs an hour of music");
+        return;
+    }
+    label(readout, radio->on_air ? "RADIO \xC2\xB7 ON AIR" : "RADIO \xC2\xB7 TUNING");
+    int nearest = band_nearest(radio->position, radio->band.count).station;
+    const Station *station = &radio->band.stations->list[radio->band.list[nearest]];
+    DrawText title = {.font = &FONT_FOSIOS_MEDIUM_24, .color = palette->ink, .max_width = 208};
+    text(readout, title, (Point){16, 80}, station->name);
+    DrawText detail = {.font = &FONT_FOSIOS_REGULAR_11, .color = palette->mute, .max_width = 208};
+    text(readout, detail, (Point){16, 99}, radio->song);
+    radio_band(readout, radio, nearest);
+}
+
 static void plain_readout(const Readout *readout, HomeSource source)
 {
     char heading[24];
@@ -213,6 +264,8 @@ static void draw_readout(const Readout *readout, HomeSource source)
         playlists_readout(readout);
         return;
     case HOME_RADIO:
+        radio_readout(readout);
+        return;
     case HOME_BOOKS:
     case HOME_PODCASTS:
     case HOME_SOURCE_COUNT:
