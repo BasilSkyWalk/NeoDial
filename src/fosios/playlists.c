@@ -22,14 +22,29 @@ uint32_t playlists_count(const Library *library)
     return catalog_count(library, browse_root_query(BROWSE_PLAYLISTS));
 }
 
-void playlists_open(Playlists *screen, const Library *library, int selected)
+void playlists_open(Playlists *screen, const Library *library, const AlbumColors *colors,
+                    int selected)
 {
     pointer_list_init(&screen->list, (int)playlists_count(library), selected);
     screen->window_first = -PLAYLISTS_WINDOW;
-    playlists_prepare(screen, library);
+    playlists_prepare(screen, library, colors);
 }
 
-static void fill_row(PlaylistRow *row, const Library *library, uint16_t playlist)
+static Color first_album_color(const Library *library, const AlbumColors *colors,
+                               BrowseQuery tracks, uint16_t playlist)
+{
+    Color color = cover_placeholder_color(0x9E3779B9u ^ playlist);
+    uint16_t track;
+    LibraryTrack record;
+    if (catalog_index_at(library, tracks, 0, &track) &&
+        library_read_track(library, track, &record)) {
+        (void)album_colors_get(colors, record.album, &color);
+    }
+    return color;
+}
+
+static void fill_row(PlaylistRow *row, const Library *library, const AlbumColors *colors,
+                     uint16_t playlist)
 {
     LibraryGroup group;
     row->index = playlist;
@@ -40,21 +55,22 @@ static void fill_row(PlaylistRow *row, const Library *library, uint16_t playlist
     BrowseQuery tracks = tracklist_playlist_query(playlist);
     row->songs = catalog_count(library, tracks);
     row->minutes = tracklist_minutes(library, tracks, row->songs);
-    row->color = cover_placeholder_color(0x9E3779B9u ^ playlist);
+    row->color = first_album_color(library, colors, tracks, playlist);
 }
 
-bool playlists_read_row(const Library *library, uint32_t position, PlaylistRow *row)
+bool playlists_read_row(const Library *library, const AlbumColors *colors, uint32_t position,
+                        PlaylistRow *row)
 {
     uint16_t playlist = 0;
     row->valid =
         catalog_index_at(library, browse_root_query(BROWSE_PLAYLISTS), position, &playlist);
     if (row->valid) {
-        fill_row(row, library, playlist);
+        fill_row(row, library, colors, playlist);
     }
     return row->valid;
 }
 
-void playlists_prepare(Playlists *screen, const Library *library)
+void playlists_prepare(Playlists *screen, const Library *library, const AlbumColors *colors)
 {
     int first = screen->list.selected - PLAYLISTS_ABOVE;
     if (first == screen->window_first) {
@@ -69,7 +85,7 @@ void playlists_prepare(Playlists *screen, const Library *library)
         row->valid = position >= 0 && position < screen->list.count &&
                      catalog_index_at(library, root, (uint32_t)position, &playlist);
         if (row->valid) {
-            fill_row(row, library, playlist);
+            fill_row(row, library, colors, playlist);
         }
     }
 }

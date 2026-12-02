@@ -57,11 +57,12 @@ static void label(const Readout *readout, const char *value)
     text(readout, style, (Point){LABEL_X, LABEL_BASELINE}, value);
 }
 
-static void cover(const Readout *readout, Point centre, int radius)
+static void cover(const Readout *readout, CoverArt art, Point centre, int radius)
 {
-    const Palette *palette = readout->view->palette;
-    draw_disc(readout->canvas, centre, 2 * radius, faded(readout, palette->faint));
-    draw_disc(readout->canvas, centre, 5, palette->bg);
+    if (readout->alpha < 128) {
+        return;
+    }
+    cover_draw(readout->canvas, art, centre, radius, readout->view->palette->bg);
 }
 
 static void playing_readout(const Readout *readout)
@@ -69,7 +70,7 @@ static void playing_readout(const Readout *readout)
     const HomePlaying *playing = &readout->view->playing;
     const Palette *palette = readout->view->palette;
     label(readout, playing->playing ? "NOW PLAYING" : "PAUSED");
-    cover(readout, (Point){50, 98}, 28);
+    cover(readout, playing->art, (Point){50, 98}, 28);
     DrawText title = {.font = &FONT_FOSIOS_MEDIUM_15, .color = palette->ink, .max_width = 124};
     text(readout, title, (Point){100, 90}, playing->title);
     DrawText detail = {.font = &FONT_FOSIOS_REGULAR_11, .color = palette->mute, .max_width = 124};
@@ -90,13 +91,12 @@ static void playing_readout(const Readout *readout)
 
 static void shelf_strip(const Readout *readout, const HomeShelf *shelf)
 {
-    const Palette *palette = readout->view->palette;
-    uint32_t count = shelf->albums < 104 ? shelf->albums : 104;
+    uint32_t count = shelf->albums < HOME_STRIP_ALBUMS ? shelf->albums : HOME_STRIP_ALBUMS;
     int width = count > 0 ? 208 / (int)count : 0;
     for (uint32_t index = 0; index < count && width > 0; index++) {
         bool current = index == shelf->current;
         int height = current ? 28 : 18;
-        Color color = current ? palette->ink : (index % 2 ? palette->faint : palette->mute);
+        Color color = shelf->strip[index];
         Rect bar = {16 + (int)index * width, 156 - height, width - 1, height};
         canvas_fill_rect(readout->canvas, bar, faded(readout, color));
     }
@@ -117,7 +117,7 @@ static void shelf_readout(const Readout *readout)
         text(readout, empty, (Point){16, 90}, "No albums on the card yet");
         return;
     }
-    cover(readout, (Point){46, 90}, 23);
+    cover(readout, shelf->art, (Point){46, 90}, 23);
     DrawText title = {.font = &FONT_FOSIOS_MEDIUM_15, .color = palette->ink, .max_width = 136};
     text(readout, title, (Point){88, 84}, shelf->title);
     DrawText detail = {.font = &FONT_FOSIOS_REGULAR_11, .color = palette->mute, .max_width = 136};

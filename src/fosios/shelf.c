@@ -43,14 +43,14 @@ static void mark_letters(Shelf *shelf, const Library *library)
     }
 }
 
-void shelf_open(Shelf *shelf, const Library *library, int selected)
+void shelf_open(Shelf *shelf, const Library *library, const AlbumColors *colors, int selected)
 {
     shelf->query = browse_root_query(BROWSE_ALBUMS);
     pointer_list_init(&shelf->list, (int)catalog_count(library, shelf->query), selected);
     shelf->window_first = -SHELF_WINDOW;
     shelf->letters_until_ms = 0;
     mark_letters(shelf, library);
-    shelf_prepare(shelf, library);
+    shelf_prepare(shelf, library, colors);
     shelf->letter_position =
         shelf_letter_of(shelf->spines[SHELF_WINDOW_ABOVE].album.title) * MOTION_ONE;
 }
@@ -82,7 +82,7 @@ void shelf_update(Shelf *shelf, uint32_t fraction)
     }
 }
 
-void shelf_prepare(Shelf *shelf, const Library *library)
+void shelf_prepare(Shelf *shelf, const Library *library, const AlbumColors *colors)
 {
     int first = shelf->list.selected - SHELF_WINDOW_ABOVE;
     if (first == shelf->window_first) {
@@ -97,6 +97,7 @@ void shelf_prepare(Shelf *shelf, const Library *library)
                        catalog_index_at(library, shelf->query, (uint32_t)position, &album) &&
                        catalog_album(library, album, &spine->album);
         spine->color = cover_placeholder_color(album * 2654435761u);
+        (void)album_colors_get(colors, album, &spine->color);
     }
 }
 

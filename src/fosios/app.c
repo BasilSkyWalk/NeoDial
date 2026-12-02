@@ -5,6 +5,7 @@
 #include "app/startup.h"
 #include "core/resident.h"
 #include "core/string_builder.h"
+#include "engine/album_colors.h"
 #include "engine/card_files.h"
 #include "engine/cover_cache.h"
 #include "engine/equalizer_store.h"
@@ -39,6 +40,8 @@ enum {
     STRIP_HEIGHT = 16,
     INFO_REFRESH_MS = 500,
     STACK_DEPTH = 5,
+    HOME_PLAYING_SLOT = 8,
+    HOME_SHELF_SLOT = 9,
     SEEK_APPLY_MS = 200,
     NO_ALBUM = -1
 };
@@ -81,6 +84,10 @@ typedef struct FosiosApp {
     CoverArt tracks_art;
     int full_album;
     CoverCache covers;
+    AlbumColors colors;
+    uint16_t color_scratch[ALBUM_COLORS_SCRATCH_PIXELS];
+    uint32_t colors_done;
+    uint32_t colors_total;
     Slide slide;
     Toast toast;
     uint32_t volume_until_ms;
@@ -156,6 +163,15 @@ static bool has_track(void)
 static const Library *library(void)
 {
     return &app.library.library;
+}
+
+static Color album_color(int album)
+{
+    Color color = cover_placeholder_color((uint32_t)album * 2654435761u);
+    if (album >= 0) {
+        (void)album_colors_get(&app.colors, (uint16_t)album, &color);
+    }
+    return color;
 }
 
 static ScreenKind top(void)
@@ -239,6 +255,17 @@ static void refresh_shelf(void)
     catalog_join(shelf->detail, sizeof shelf->detail, album.artist, year);
 }
 
+static void refresh_strip(void)
+{
+    BrowseQuery albums = browse_root_query(BROWSE_ALBUMS);
+    uint32_t count = catalog_count(library(), albums);
+    for (uint32_t position = 0; position < count && position < HOME_STRIP_ALBUMS; position++) {
+        uint16_t album = 0;
+        (void)catalog_index_at(library(), albums, position, &album);
+        app.view.shelf.strip[position] = album_color(album);
+    }
+}
+
 static void refresh_playlists(void)
 {
     HomePlaylists *playlists = &app.view.playlists;
@@ -246,7 +273,7 @@ static void refresh_playlists(void)
     for (uint32_t index = 0; index < HOME_PLAYLIST_ROWS; index++) {
         playlists->rows[index].valid =
             index < playlists->count &&
-            playlists_read_row(library(), index, &playlists->rows[index]);
+            playlists_read_row(library(), &app.colors, index, &playlists->rows[index]);
     }
 }
 
@@ -333,9 +360,9 @@ static void open_source(HomeSource source)
     app.opened = source;
     ScreenKind screen = screen_of(source);
     if (screen == SCREEN_SHELF) {
-        shelf_open(&app.shelf, library(), app.shelf_position);
+        shelf_open(&app.shelf, library(), &app.colors, app.shelf_position);
     } else if (screen == SCREEN_PLAYLISTS) {
-        playlists_open(&app.playlists, library(), 0);
+        playlists_open(&app.playlists, library(), &app.colors, 0);
     } else if (screen == SCREEN_NOW_PLAYING) {
         if (playback().state == PLAYER_PAUSED) {
             player_toggle_pause(&app.player);
@@ -747,8 +774,7 @@ static bool animating(void)
 
 static CoverArt full_art(int album)
 {
-    CoverArt art = {.present = false,
-                    .placeholder = cover_placeholder_color((uint32_t)album * 2654435761u)};
+    CoverArt art = {.present = false, .placeholder = album_color(album)};
     if (album < 0) {
         return art;
     }
@@ -762,7 +788,7 @@ static CoverArt full_art(int album)
 
 static CoverArt half_art(int position, uint16_t album)
 {
-    CoverArt art = {.present = false, .placeholder = cover_placeholder_color(album * 2654435761u)};
+    CoverArt art = {.present = false, .placeholder = album_color(album)};
     if (cover_cache_half(&app.covers, position, album, &art.image) != COVER_LOADED) {
         (void)cover_cache_load_half(&app.covers, position, album);
     }
@@ -812,16 +838,30 @@ static void fill_around(void)
     }
 }
 
+static void prepare_home(void)
+{
+    PlayerStatus status = playback();
+    CatalogTrack track;
+    if (status.has_track && catalog_track(library(), status.track, &track)) {
+        app.view.playing.art = half_art(HOME_PLAYING_SLOT, track.album);
+    }
+    uint16_t album;
+    BrowseQuery albums = browse_root_query(BROWSE_ALBUMS);
+    if (catalog_index_at(library(), albums, (uint32_t)app.shelf_position, &album)) {
+        app.view.shelf.art = half_art(HOME_SHELF_SLOT, album);
+    }
+}
+
 static void prepare_screen(ScreenKind screen)
 {
     uint16_t album;
     switch (screen) {
     case SCREEN_SHELF:
-        shelf_prepare(&app.shelf, library());
+        shelf_prepare(&app.shelf, library(), &app.colors);
         app.shelf_art = full_art(shelf_selected_album(&app.shelf, &album) ? album : NO_ALBUM);
         return;
     case SCREEN_PLAYLISTS:
-        playlists_prepare(&app.playlists, library());
+        playlists_prepare(&app.playlists, library(), &app.colors);
         return;
     case SCREEN_TRACKS:
         tracklist_prepare(&app.tracks, library());
@@ -831,6 +871,8 @@ static void prepare_screen(ScreenKind screen)
         fill_around();
         return;
     case SCREEN_HOME:
+        prepare_home();
+        return;
     case SCREEN_SOURCE:
         return;
     }
@@ -878,9 +920,42 @@ static void show_cover_progress(uint32_t done, uint32_t total)
     hal_system_keep_alive();
 }
 
+static void draw_reading_colors(void *context, Canvas *canvas)
+{
+    (void)context;
+    char count[32];
+    StringBuilder builder = string_builder_make(count, sizeof count);
+    string_builder_append_unsigned(&builder, app.colors_done);
+    string_builder_append(&builder, " OF ");
+    string_builder_append_unsigned(&builder, app.colors_total);
+    string_builder_append(&builder, " ALBUMS");
+    chrome_progress(canvas, app.palette, "Reading cover colours", count);
+}
+
+static void show_color_progress(uint32_t done, uint32_t total)
+{
+    app.colors_done = done;
+    app.colors_total = total;
+    render_with((FrameDrawer){.draw = draw_reading_colors, .context = NULL});
+    hal_system_keep_alive();
+}
+
+static void ensure_colors(void)
+{
+    if (album_colors_open(&app.colors, library()) ||
+        catalog_count(library(), browse_root_query(BROWSE_ALBUMS)) == 0) {
+        return;
+    }
+    AlbumColorsBuild build = {library(), app.color_scratch, show_color_progress};
+    if (album_colors_build(build)) {
+        (void)album_colors_open(&app.colors, library());
+    }
+}
+
 static void rescan_library(void)
 {
     player_release_output(&app.player);
+    album_colors_close(&app.colors);
     cover_cache_close(&app.covers);
     library_store_close(&app.library);
     app.scanned_tracks = 0;
@@ -922,7 +997,9 @@ ECHO_STARTUP_CODE static void start_up(void)
     start_engine();
     home_init(&app.home, home_sources(has_track(), playlists_count(library()) > 0, false, false),
               home_wake_source(has_track()), now_ms);
+    ensure_colors();
     refresh_playlists();
+    refresh_strip();
     refresh_view();
 }
 
