@@ -1,0 +1,36 @@
+{
+  "version": 6,
+  "configurePresets": [
+    {
+      "name": "neo-sim",
+      "displayName": "FosiOS simulator and tests (240x320, mouse wheel as the wheel)",
+      "binaryDir": "${sourceDir}/build/neo-sim",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Debug",
+        "ECHO_BOARD": "neo-sim",
+        "ECHO_SANITIZE": "ON"
+      }
+    },
+    {
+      "name": "neo",
+      "displayName": "FosiOS firmware for the Fosi DAP Neo (Cortex-M3, Release -O2)",
+      "binaryDir": "${sourceDir}/build/neo",
+      "toolchainFile": "${sourceDir}/engine/cmake/arm-none-eabi.cmake",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "CMAKE_C_FLAGS_RELEASE": "-O2",
+        "ECHO_BOARD": "neo",
+        "ECHO_BUILD_SIM": "OFF",
+        "ECHO_BUILD_DEVICE": "ON",
+        "FOSIOS_BUILD_TESTS": "OFF"
+      }
+    }
+  ],
+  "buildPresets": [
+    {"name": "neo-sim", "configurePreset": "neo-sim"},
+    {"name": "neo", "configurePreset": "neo"}
+  ],
+  "testPresets": [
+    {"name": "neo-sim", "configurePreset": "neo-sim", "output": {"outputOnFailure": true}}
+  ]
+}

@@ -1,0 +1,51 @@
+# FosiOS
+
+Replacement firmware for the Fosi DAP Neo, designed around the Neo's turning wheel. A fixed orange pointer stays put and the content moves one step per click under it; turning only looks, pressing OK acts.
+
+FosiOS is an interface on top of the [EchoPod](https://github.com/BasilSkyWalk/echopod) engine, which lives in `engine/` as a git submodule pinned to a commit. Engine and hardware changes go into echopod first; FosiOS moves its pin forward.
+
+- `docs/SPEC.md`: the product spec (written under the working name "Dial"). It decides behaviour.
+- `docs/prototype.html`: the interactive prototype. It decides look and feel; open it in a browser.
+
+## Status
+
+Milestone M0.5: the simulator and the Neo firmware build and show a blank Home in the Paper palette. Next is M1: input, Home's selector dial, palettes, toasts and slides.
+
+## Building
+
+Clone with the engine:
+
+```
+git clone --recurse-submodules https://github.com/BasilSkyWalk/FosiOS.git
+```
+
+Simulator (240 × 320; the mouse wheel or arrow keys turn the wheel, Enter is OK, +/− volume, P power) and tests:
+
+```
+cmake --preset neo-sim
+cmake --build --preset neo-sim
+ctest --preset neo-sim
+build/neo-sim/engine/platform/sim/echo_sim
+```
+
+Neo firmware (needs `arm-none-eabi-gcc`):
+
+```
+cmake --preset neo
+cmake --build --preset neo
+```
+
+This writes `build/neo/DP3_V200.IMG`, `neo_slot.bin` for writing over Rockusb, and `build/neo/sd-card/.echo/neo_image.bin`, which must be copied to `/.echo/` on the SD card: the Neo reads its start-up code, fonts and decoders from it. See `engine/docs/neo-hardware.md`.
+
+## Layout
+
+```
+engine/        echopod (submodule, pinned)
+src/fosios/    the interface: implements the engine's app/app.h
+tests/         host tests
+docs/          spec and prototype
+```
+
+## Licence
+
+GPL-3.0-or-later, like the engine.

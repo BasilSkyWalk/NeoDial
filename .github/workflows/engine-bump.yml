@@ -1,0 +1,49 @@
+name: engine-bump
+
+on:
+  schedule:
+    - cron: "0 5 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  bump:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+      - name: Move the engine to echopod main
+        id: move
+        run: |
+          git -C engine fetch origin main
+          before=$(git -C engine rev-parse HEAD)
+          git -C engine checkout origin/main
+          after=$(git -C engine rev-parse HEAD)
+          echo "changed=$([ "$before" != "$after" ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+          echo "after=$after" >> "$GITHUB_OUTPUT"
+      - name: Install tools
+        if: steps.move.outputs.changed == 'true'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y cmake ninja-build clang libsdl2-dev gcc-arm-none-eabi python3-pil
+      - name: Build and test against echopod main
+        if: steps.move.outputs.changed == 'true'
+        run: |
+          cmake --preset neo-sim -G Ninja
+          cmake --build --preset neo-sim
+          ctest --preset neo-sim
+          cmake --preset neo -G Ninja
+          cmake --build --preset neo
+      - name: Open a pull request
+        if: steps.move.outputs.changed == 'true'
+        uses: peter-evans/create-pull-request@v7
+        with:
+          branch: engine-bump
+          commit-message: "chore: move the engine to echopod ${{ steps.move.outputs.after }}"
+          title: "Move the engine to echopod main"
+          body: "echopod main (${{ steps.move.outputs.after }}) builds and passes the FosiOS tests."
+          add-paths: engine
