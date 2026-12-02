@@ -11,7 +11,7 @@ FosiOS is an interface on top of the [EchoPod](https://github.com/BasilSkyWalk/e
 
 Milestone M1: the input model (one step per click, fast spins, OK tap and hold, volume tap and hold, power), the Paper palette, status bar, toasts, the volume overlay, screen slides, and Home's selector dial with live readouts for Playing, Shelf and Settings. The other sources open a placeholder until their milestones. Next is M2: Now Playing, the Shelf, track lists and Playlists.
 
-Fonts: `tools/build_fonts.py` renders FosiOS's Inter sizes from `assets/fonts.json` into `src/fosios/fonts.c`; CI checks they are current.
+Fonts: `tools/build_fonts.py` renders FosiOS's Inter sizes from `assets/fonts.json` into `src/fosios/fonts.c`; run it after changing `assets/fonts.json` and commit the result (`--check` compares, on the same machine).
 
 ## Building
 
