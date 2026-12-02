@@ -40,7 +40,9 @@ typedef struct TunerSong {
     uint32_t offset_ms;
     uint32_t duration_ms;
     uint16_t art_album;
+    uint16_t track;
     CoverArt art;
+    Ring ring;
 } TunerSong;
 
 typedef struct TunerLook {

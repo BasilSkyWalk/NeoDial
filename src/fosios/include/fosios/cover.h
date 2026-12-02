@@ -5,6 +5,7 @@
 
 #include "gfx/canvas.h"
 #include "gfx/image.h"
+#include "rings/ring.h"
 
 typedef struct CoverArt {
     Image image;
@@ -17,6 +18,7 @@ typedef struct RingStyle {
     int bars;
     int length;
     int played_bars;
+    const Ring *ring;
     Color played;
     Color unplayed;
     Color playhead;

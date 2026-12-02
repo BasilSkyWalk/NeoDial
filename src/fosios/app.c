@@ -14,6 +14,7 @@
 #include "engine/library_rescan.h"
 #include "engine/library_store.h"
 #include "engine/listen_history.h"
+#include "engine/listen_stats.h"
 #include "engine/player.h"
 #include "engine/settings_store.h"
 #include "engine/spoken_store.h"
@@ -47,6 +48,7 @@
 #include "hal/time.h"
 #include "radio/band.h"
 #include "radio/station_file.h"
+#include "rings/ring.h"
 
 enum {
     SCREEN_WIDTH = HAL_DISPLAY_SHORT_SIDE,
@@ -157,6 +159,8 @@ typedef struct FosiosApp {
     SettingsStore settings;
     ClockStore clock;
     ListenHistory history;
+    RingCapture capture;
+    int ring_track;
     uint32_t static_level;
     EqualizerStore equalizer;
     LibraryStore library;
@@ -1003,8 +1007,32 @@ static void follow_history(void)
     }
 }
 
+static void follow_rings(void)
+{
+    PlayerStatus status = playback();
+    int track = status.has_track ? status.track : -1;
+    if (track != app.ring_track) {
+        ring_capture_end(&app.capture, app.now_ms);
+        app.ring_track = track;
+        if (track >= 0) {
+            ring_capture_begin(&app.capture, listen_stats_track_key(library(), (uint16_t)track),
+                               status.duration_ms, status.position_ms, app.now_ms);
+        }
+    }
+    HalAudioMeasure measure = hal_audio_measure();
+    if (status.state == PLAYER_PLAYING && app.now_playing.seeking == 0) {
+        ring_capture_feed(&app.capture, status.position_ms, measure.sum_squares, measure.frames);
+    }
+    if (status.state != PLAYER_PLAYING || ring_capture_due(&app.capture, app.now_ms)) {
+        if (app.capture.dirty) {
+            ring_capture_flush(&app.capture, app.now_ms);
+        }
+    }
+}
+
 static void power_off(void)
 {
+    ring_capture_flush(&app.capture, app.now_ms);
     listen_history_close(&app.history, app.now_ms);
     remember();
     settings_store_capture(&app.settings, playback());
@@ -1225,7 +1253,8 @@ static NowPlayingLook now_playing_look(void)
                              .position_ms = (uint32_t)position,
                              .duration_ms = status.duration_ms,
                              .context = app.context[0] != '\0' ? app.context : "NOW PLAYING",
-                             .format = app.format};
+                             .format = app.format,
+                             .ring = app.capture.active ? &app.capture.ring : NULL};
     return (NowPlayingLook){.palette = app.palette,
                             .battery_percent = app.view.battery_percent,
                             .now_ms = app.now_ms,
@@ -1494,6 +1523,9 @@ static void refresh_song(int band_index)
         song->offset_ms = app.now_ms - app.song_started_ms;
         if (song->offset_ms < song->duration_ms) {
             song->art = half_art(RADIO_SLOT, song->art_album);
+            if (app.capture.active && song->track == app.ring_track) {
+                song->ring = app.capture.ring;
+            }
             return;
         }
     }
@@ -1513,6 +1545,8 @@ static void refresh_song(int band_index)
     song->offset_ms = place.offset_ms;
     song->duration_ms = place.song.duration_ms;
     song->art_album = track.album;
+    song->track = place.song.track;
+    (void)ring_load(listen_stats_track_key(library(), place.song.track), &song->ring);
     song->art = half_art(RADIO_SLOT, track.album);
     app.song_started_ms = app.now_ms - place.offset_ms;
 }
@@ -1771,6 +1805,7 @@ static void ensure_stations(void)
 
 static void rescan_library(void)
 {
+    ring_capture_end(&app.capture, app.now_ms);
     listen_history_close(&app.history, app.now_ms);
     spoken_store_flush(&app.spoken, playback(), app.now_ms);
     player_release_output(&app.player);
@@ -1815,6 +1850,7 @@ ECHO_STARTUP_CODE static void start_up(void)
     app.stack[0] = SCREEN_HOME;
     app.full_album = NO_ALBUM;
     app.around_track = -1;
+    app.ring_track = -1;
     hal_power_confirm_start(false);
     hal_display_set_rotation(HAL_DISPLAY_PORTRAIT);
     input_init(&app.input);
@@ -1857,6 +1893,7 @@ void app_step(void)
     player_update(&app.player, app.now_ms);
     clock_store_step(&app.clock, app.now_ms);
     follow_history();
+    follow_rings();
     spoken_store_follow(&app.spoken, playback(), app.now_ms);
     if (setup_sleep_ended(&app.sleep, app.now_ms)) {
         if (playback().state == PLAYER_PLAYING) {
@@ -1894,6 +1931,7 @@ void app_step(void)
 
 void app_stop(void)
 {
+    ring_capture_flush(&app.capture, hal_clock_milliseconds());
     listen_history_close(&app.history, hal_clock_milliseconds());
     remember();
     player_save(&app.player);
