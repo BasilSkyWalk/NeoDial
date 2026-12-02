@@ -2,7 +2,9 @@
 
 #include <stdint.h>
 
-static const uint8_t FOSIOS_REGULAR_10_BITMAP[] = {
+#include "core/resident.h"
+
+ECHO_RESIDENT static const uint8_t FOSIOS_REGULAR_10_BITMAP[] = {
     0x1E, 0x1E, 0x0E, 0x0D, 0x0D, 0x00, 0x00, 0x1A, 0xE4, 0x9C, 0x49, 0xB3, 0x80, 0x00, 0xB0, 0x65,
     0x00, 0x29, 0x09, 0x20, 0x4D, 0xED, 0xED, 0x10, 0x65, 0x0B, 0x00, 0x08, 0x30, 0xB0, 0x0A, 0xED,
     0xDE, 0x90, 0x0B, 0x04, 0x70, 0x00, 0xB0, 0x74, 0x00, 0x00, 0x18, 0x00, 0x05, 0xDF, 0xB1, 0x2D,
@@ -127,7 +129,7 @@ static const uint8_t FOSIOS_REGULAR_10_BITMAP[] = {
     0x00,
 };
 
-static const Glyph FOSIOS_REGULAR_10_GLYPHS[] = {
+ECHO_RESIDENT static const Glyph FOSIOS_REGULAR_10_GLYPHS[] = {
     {32, 0, 0, 0, 0, 0, 3},      {33, 0, 2, 8, 0, 8, 3},      {34, 8, 3, 3, 1, 8, 5},
     {35, 13, 7, 8, 0, 8, 6},     {36, 41, 6, 10, 0, 9, 6},    {37, 71, 8, 8, 1, 8, 10},
     {38, 103, 7, 8, 0, 8, 6},    {39, 131, 1, 3, 1, 8, 3},    {40, 133, 3, 10, 1, 9, 4},
@@ -307,7 +309,7 @@ static const uint8_t FOSIOS_REGULAR_11_BITMAP[] = {
     0x10,
 };
 
-static const Glyph FOSIOS_REGULAR_11_GLYPHS[] = {
+ECHO_RESIDENT static const Glyph FOSIOS_REGULAR_11_GLYPHS[] = {
     {32, 0, 0, 0, 0, 0, 3},      {33, 0, 2, 8, 1, 8, 3},      {34, 8, 3, 3, 1, 8, 5},
     {35, 13, 7, 8, 0, 8, 7},     {36, 41, 7, 10, 0, 9, 7},    {37, 76, 9, 8, 1, 8, 11},
     {38, 112, 7, 8, 0, 8, 7},    {39, 140, 2, 3, 1, 8, 3},    {40, 143, 3, 10, 1, 9, 4},
@@ -606,7 +608,7 @@ static const uint8_t FOSIOS_MEDIUM_15_BITMAP[] = {
     0xB0, 0x03, 0xFC, 0x10, 0x2E, 0xE2, 0x00,
 };
 
-static const Glyph FOSIOS_MEDIUM_15_GLYPHS[] = {
+ECHO_RESIDENT static const Glyph FOSIOS_MEDIUM_15_GLYPHS[] = {
     {32, 0, 0, 0, 0, 0, 4},        {33, 0, 3, 11, 1, 11, 5},      {34, 17, 6, 4, 1, 11, 8},
     {35, 29, 10, 11, 0, 11, 10},   {36, 84, 9, 13, 0, 12, 10},    {37, 143, 13, 11, 1, 11, 15},
     {38, 215, 10, 11, 0, 11, 10},  {39, 270, 3, 4, 1, 11, 5},     {40, 276, 4, 13, 1, 11, 6},
@@ -1251,7 +1253,7 @@ static const uint8_t FOSIOS_MEDIUM_24_BITMAP[] = {
     0x3E, 0xFF, 0x40, 0x01, 0xDF, 0xF5, 0x00, 0x1C, 0xFF, 0x70, 0x00, 0xAF, 0xF9, 0x00, 0x00,
 };
 
-static const Glyph FOSIOS_MEDIUM_24_GLYPHS[] = {
+ECHO_RESIDENT static const Glyph FOSIOS_MEDIUM_24_GLYPHS[] = {
     {32, 0, 0, 0, 0, 0, 6},         {33, 0, 4, 17, 2, 17, 8},       {34, 34, 9, 7, 2, 17, 13},
     {35, 66, 16, 17, 0, 17, 15},    {36, 202, 14, 22, 1, 20, 16},   {37, 356, 20, 17, 2, 17, 24},
     {38, 526, 15, 17, 1, 17, 16},   {39, 654, 4, 7, 2, 17, 8},      {40, 668, 6, 21, 2, 18, 9},
