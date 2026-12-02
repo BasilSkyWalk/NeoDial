@@ -32,6 +32,8 @@ jobs:
           sudo apt-get install -y cmake ninja-build clang libsdl2-dev gcc-arm-none-eabi python3-pil
       - name: Build and test against echopod main
         if: steps.move.outputs.changed == 'true'
+        env:
+          CC: clang
         run: |
           cmake --preset neo-sim -G Ninja
           cmake --build --preset neo-sim
