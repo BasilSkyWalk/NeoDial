@@ -234,6 +234,53 @@ static void radio_readout(const Readout *readout)
     radio_band(readout, radio, nearest);
 }
 
+static void spoken_heading(const Readout *readout, const char *name, uint32_t count,
+                           const char *what)
+{
+    char heading[40];
+    StringBuilder builder = string_builder_make(heading, sizeof heading);
+    string_builder_append(&builder, name);
+    string_builder_append(&builder, " \xC2\xB7 ");
+    string_builder_append_unsigned(&builder, count);
+    string_builder_append(&builder, what);
+    label(readout, heading);
+}
+
+static void spoken_text(const Readout *readout, const HomeSpoken *spoken, int x)
+{
+    const Palette *palette = readout->view->palette;
+    DrawText title = {.font = &FONT_FOSIOS_MEDIUM_15, .color = palette->ink, .max_width = 224 - x};
+    text(readout, title, (Point){x, 80}, spoken->title);
+    DrawText detail = {
+        .font = &FONT_FOSIOS_REGULAR_10, .color = palette->acc, .max_width = 224 - x};
+    text(readout, detail, (Point){x, 97}, spoken->detail);
+}
+
+static void books_readout(const Readout *readout)
+{
+    const HomeSpoken *books = &readout->view->books;
+    if (books->in_progress > 0) {
+        spoken_heading(readout, "BOOKS", books->in_progress, " IN PROGRESS");
+    } else {
+        spoken_heading(readout, "BOOKS", books->count, books->count == 1 ? " BOOK" : " BOOKS");
+    }
+    Color spine = faded(readout, books->color);
+    canvas_fill_rect(readout->canvas, (Rect){16, 58, 44, 60}, spine);
+    canvas_fill_rect(readout->canvas, (Rect){16, 72, 44, 6},
+                     faded(readout, draw_fade(books->color, 0xFFFF, 64)));
+    spoken_text(readout, books, 72);
+}
+
+static void podcasts_readout(const Readout *readout)
+{
+    const HomeSpoken *podcasts = &readout->view->podcasts;
+    spoken_heading(readout, "PODCASTS", podcasts->count, podcasts->count == 1 ? " SHOW" : " SHOWS");
+    canvas_fill_rect(readout->canvas, (Rect){16, 58, 48, 48}, faded(readout, podcasts->color));
+    draw_disc(readout->canvas, (Point){40, 82}, 24,
+              faded(readout, draw_fade(podcasts->color, 0xFFFF, 64)));
+    spoken_text(readout, podcasts, 76);
+}
+
 static void plain_readout(const Readout *readout, HomeSource source)
 {
     char heading[24];
@@ -267,7 +314,11 @@ static void draw_readout(const Readout *readout, HomeSource source)
         radio_readout(readout);
         return;
     case HOME_BOOKS:
+        books_readout(readout);
+        return;
     case HOME_PODCASTS:
+        podcasts_readout(readout);
+        return;
     case HOME_SOURCE_COUNT:
         plain_readout(readout, source);
         return;
