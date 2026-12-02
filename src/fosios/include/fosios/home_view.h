@@ -3,12 +3,17 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+#include "fosios/cover.h"
 #include "fosios/home.h"
 #include "fosios/palette.h"
+#include "fosios/playlists.h"
+#include "fosios/tuner.h"
 #include "gfx/canvas.h"
 
 enum {
-    HOME_TEXT_BYTES = 64
+    HOME_TEXT_BYTES = 64,
+    HOME_PLAYLIST_ROWS = 3,
+    HOME_STRIP_ALBUMS = 104
 };
 
 typedef struct HomePlaying {
@@ -18,6 +23,7 @@ typedef struct HomePlaying {
     char format[24];
     uint32_t position_ms;
     uint32_t duration_ms;
+    CoverArt art;
 } HomePlaying;
 
 typedef struct HomeShelf {
@@ -25,7 +31,21 @@ typedef struct HomeShelf {
     uint32_t current;
     char title[HOME_TEXT_BYTES];
     char detail[HOME_TEXT_BYTES];
+    Color strip[HOME_STRIP_ALBUMS];
+    CoverArt art;
 } HomeShelf;
+
+typedef struct HomePlaylists {
+    uint32_t count;
+    PlaylistRow rows[HOME_PLAYLIST_ROWS];
+} HomePlaylists;
+
+typedef struct HomeRadio {
+    TunerBand band;
+    int32_t position;
+    bool on_air;
+    char song[HOME_TEXT_BYTES];
+} HomeRadio;
 
 typedef struct HomeSettings {
     const char *bluetooth;
@@ -40,6 +60,8 @@ typedef struct HomeView {
     int battery_percent;
     HomePlaying playing;
     HomeShelf shelf;
+    HomePlaylists playlists;
+    HomeRadio radio;
     HomeSettings settings;
 } HomeView;
 

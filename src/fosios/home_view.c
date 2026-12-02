@@ -6,6 +6,7 @@
 #include "fosios/draw.h"
 #include "fosios/fonts.h"
 #include "fosios/motion.h"
+#include "radio/band.h"
 
 enum {
     DIAL_X = 120,
@@ -19,7 +20,10 @@ enum {
     ARC_HALF = 5400,
     LABEL_X = 16,
     LABEL_BASELINE = 49,
-    DOTS_Y = 306
+    DOTS_Y = 306,
+    RADIO_BAND_Y = 140,
+    RADIO_PIXELS = 8,
+    RADIO_REACH = 13
 };
 
 static const char *const SOURCE_NAMES[HOME_SOURCE_COUNT] = {
@@ -57,11 +61,12 @@ static void label(const Readout *readout, const char *value)
     text(readout, style, (Point){LABEL_X, LABEL_BASELINE}, value);
 }
 
-static void cover(const Readout *readout, Point centre, int radius)
+static void cover(const Readout *readout, CoverArt art, Point centre, int radius)
 {
-    const Palette *palette = readout->view->palette;
-    draw_disc(readout->canvas, centre, 2 * radius, faded(readout, palette->faint));
-    draw_disc(readout->canvas, centre, 5, palette->bg);
+    if (readout->alpha < 128) {
+        return;
+    }
+    cover_draw(readout->canvas, art, centre, radius, readout->view->palette->bg);
 }
 
 static void playing_readout(const Readout *readout)
@@ -69,7 +74,7 @@ static void playing_readout(const Readout *readout)
     const HomePlaying *playing = &readout->view->playing;
     const Palette *palette = readout->view->palette;
     label(readout, playing->playing ? "NOW PLAYING" : "PAUSED");
-    cover(readout, (Point){50, 98}, 28);
+    cover(readout, playing->art, (Point){50, 98}, 28);
     DrawText title = {.font = &FONT_FOSIOS_MEDIUM_15, .color = palette->ink, .max_width = 124};
     text(readout, title, (Point){100, 90}, playing->title);
     DrawText detail = {.font = &FONT_FOSIOS_REGULAR_11, .color = palette->mute, .max_width = 124};
@@ -90,13 +95,12 @@ static void playing_readout(const Readout *readout)
 
 static void shelf_strip(const Readout *readout, const HomeShelf *shelf)
 {
-    const Palette *palette = readout->view->palette;
-    uint32_t count = shelf->albums < 104 ? shelf->albums : 104;
+    uint32_t count = shelf->albums < HOME_STRIP_ALBUMS ? shelf->albums : HOME_STRIP_ALBUMS;
     int width = count > 0 ? 208 / (int)count : 0;
     for (uint32_t index = 0; index < count && width > 0; index++) {
         bool current = index == shelf->current;
         int height = current ? 28 : 18;
-        Color color = current ? palette->ink : (index % 2 ? palette->faint : palette->mute);
+        Color color = shelf->strip[index];
         Rect bar = {16 + (int)index * width, 156 - height, width - 1, height};
         canvas_fill_rect(readout->canvas, bar, faded(readout, color));
     }
@@ -117,7 +121,7 @@ static void shelf_readout(const Readout *readout)
         text(readout, empty, (Point){16, 90}, "No albums on the card yet");
         return;
     }
-    cover(readout, (Point){46, 90}, 23);
+    cover(readout, shelf->art, (Point){46, 90}, 23);
     DrawText title = {.font = &FONT_FOSIOS_MEDIUM_15, .color = palette->ink, .max_width = 136};
     text(readout, title, (Point){88, 84}, shelf->title);
     DrawText detail = {.font = &FONT_FOSIOS_REGULAR_11, .color = palette->mute, .max_width = 136};
@@ -149,6 +153,87 @@ static void settings_readout(const Readout *readout)
     settings_row(readout, 3, "Battery", settings->battery);
 }
 
+static void playlist_row(const Readout *readout, const PlaylistRow *row, int index)
+{
+    const Palette *palette = readout->view->palette;
+    int baseline = 72 + index * 32;
+    canvas_fill_rect(readout->canvas, (Rect){16, baseline - 11, 4, 25}, faded(readout, row->color));
+    DrawText name = {.font = &FONT_INTER_REGULAR_12, .color = palette->ink, .max_width = 190};
+    text(readout, name, (Point){28, baseline}, row->name);
+    char detail[32];
+    StringBuilder builder = string_builder_make(detail, sizeof detail);
+    string_builder_append_unsigned(&builder, row->songs);
+    string_builder_append(&builder, " SONGS \xC2\xB7 ");
+    string_builder_append_unsigned(&builder, row->minutes);
+    string_builder_append(&builder, " MIN");
+    DrawText small = {.font = &FONT_FOSIOS_REGULAR_10, .color = palette->mute};
+    text(readout, small, (Point){28, baseline + 12}, detail);
+}
+
+static void playlists_readout(const Readout *readout)
+{
+    const HomePlaylists *playlists = &readout->view->playlists;
+    char heading[24];
+    StringBuilder builder = string_builder_make(heading, sizeof heading);
+    string_builder_append(&builder, "PLAYLISTS \xC2\xB7 ");
+    string_builder_append_unsigned(&builder, playlists->count);
+    label(readout, heading);
+    for (int index = 0; index < HOME_PLAYLIST_ROWS; index++) {
+        if (playlists->rows[index].valid) {
+            playlist_row(readout, &playlists->rows[index], index);
+        }
+    }
+    DrawText note = {.font = &FONT_FOSIOS_REGULAR_10, .color = readout->view->palette->mute};
+    text(readout, note, (Point){16, 180}, "EACH ONE IS ALSO A RADIO STATION");
+}
+
+static void radio_band(const Readout *readout, const HomeRadio *radio, int nearest)
+{
+    const Palette *palette = readout->view->palette;
+    canvas_fill_rect(readout->canvas, (Rect){16, RADIO_BAND_Y, 208, 1},
+                     faded(readout, palette->ink));
+    int32_t centre = radio->position / BAND_ONE;
+    for (int step = -RADIO_REACH; step <= RADIO_REACH; step++) {
+        bool major = (centre + step) % 5 == 0;
+        int height = major ? 10 : 5;
+        Color color = faded(readout, major ? palette->ink : palette->mute);
+        canvas_fill_rect(readout->canvas,
+                         (Rect){120 + step * RADIO_PIXELS, RADIO_BAND_Y - height, 1, height},
+                         color);
+    }
+    DrawText name = {.font = &FONT_FOSIOS_REGULAR_10, .color = palette->mute, .align = DRAW_CENTER};
+    for (int index = 0; index < radio->band.count; index++) {
+        int32_t away = band_station_position(index) - centre * BAND_ONE;
+        int x = 120 + (int)(away * RADIO_PIXELS / BAND_ONE);
+        if (index != nearest && x > 30 && x < 210) {
+            const Station *station = &radio->band.stations->list[radio->band.list[index]];
+            text(readout, name, (Point){x, RADIO_BAND_Y + 16}, station->name);
+        }
+    }
+    canvas_fill_rect(readout->canvas, (Rect){119, RADIO_BAND_Y - 18, 3, 24},
+                     faded(readout, palette->acc));
+}
+
+static void radio_readout(const Readout *readout)
+{
+    const HomeRadio *radio = &readout->view->radio;
+    const Palette *palette = readout->view->palette;
+    if (radio->band.count == 0) {
+        label(readout, "RADIO");
+        DrawText note = {.font = &FONT_FOSIOS_REGULAR_11, .color = palette->mute};
+        text(readout, note, (Point){16, 90}, "A station needs an hour of music");
+        return;
+    }
+    label(readout, radio->on_air ? "RADIO \xC2\xB7 ON AIR" : "RADIO \xC2\xB7 TUNING");
+    int nearest = band_nearest(radio->position, radio->band.count).station;
+    const Station *station = &radio->band.stations->list[radio->band.list[nearest]];
+    DrawText title = {.font = &FONT_FOSIOS_MEDIUM_24, .color = palette->ink, .max_width = 208};
+    text(readout, title, (Point){16, 80}, station->name);
+    DrawText detail = {.font = &FONT_FOSIOS_REGULAR_11, .color = palette->mute, .max_width = 208};
+    text(readout, detail, (Point){16, 99}, radio->song);
+    radio_band(readout, radio, nearest);
+}
+
 static void plain_readout(const Readout *readout, HomeSource source)
 {
     char heading[24];
@@ -176,7 +261,11 @@ static void draw_readout(const Readout *readout, HomeSource source)
         settings_readout(readout);
         return;
     case HOME_PLAYLISTS:
+        playlists_readout(readout);
+        return;
     case HOME_RADIO:
+        radio_readout(readout);
+        return;
     case HOME_BOOKS:
     case HOME_PODCASTS:
     case HOME_SOURCE_COUNT:
