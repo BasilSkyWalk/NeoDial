@@ -149,6 +149,40 @@ static void settings_readout(const Readout *readout)
     settings_row(readout, 3, "Battery", settings->battery);
 }
 
+static void playlist_row(const Readout *readout, const PlaylistRow *row, int index)
+{
+    const Palette *palette = readout->view->palette;
+    int baseline = 72 + index * 32;
+    canvas_fill_rect(readout->canvas, (Rect){16, baseline - 11, 4, 25}, faded(readout, row->color));
+    DrawText name = {.font = &FONT_INTER_REGULAR_12, .color = palette->ink, .max_width = 190};
+    text(readout, name, (Point){28, baseline}, row->name);
+    char detail[32];
+    StringBuilder builder = string_builder_make(detail, sizeof detail);
+    string_builder_append_unsigned(&builder, row->songs);
+    string_builder_append(&builder, " SONGS \xC2\xB7 ");
+    string_builder_append_unsigned(&builder, row->minutes);
+    string_builder_append(&builder, " MIN");
+    DrawText small = {.font = &FONT_FOSIOS_REGULAR_10, .color = palette->mute};
+    text(readout, small, (Point){28, baseline + 12}, detail);
+}
+
+static void playlists_readout(const Readout *readout)
+{
+    const HomePlaylists *playlists = &readout->view->playlists;
+    char heading[24];
+    StringBuilder builder = string_builder_make(heading, sizeof heading);
+    string_builder_append(&builder, "PLAYLISTS \xC2\xB7 ");
+    string_builder_append_unsigned(&builder, playlists->count);
+    label(readout, heading);
+    for (int index = 0; index < HOME_PLAYLIST_ROWS; index++) {
+        if (playlists->rows[index].valid) {
+            playlist_row(readout, &playlists->rows[index], index);
+        }
+    }
+    DrawText note = {.font = &FONT_FOSIOS_REGULAR_10, .color = readout->view->palette->mute};
+    text(readout, note, (Point){16, 180}, "EACH ONE IS ALSO A RADIO STATION");
+}
+
 static void plain_readout(const Readout *readout, HomeSource source)
 {
     char heading[24];
@@ -176,6 +210,8 @@ static void draw_readout(const Readout *readout, HomeSource source)
         settings_readout(readout);
         return;
     case HOME_PLAYLISTS:
+        playlists_readout(readout);
+        return;
     case HOME_RADIO:
     case HOME_BOOKS:
     case HOME_PODCASTS:

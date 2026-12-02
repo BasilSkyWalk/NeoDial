@@ -5,10 +5,12 @@
 
 #include "fosios/home.h"
 #include "fosios/palette.h"
+#include "fosios/playlists.h"
 #include "gfx/canvas.h"
 
 enum {
-    HOME_TEXT_BYTES = 64
+    HOME_TEXT_BYTES = 64,
+    HOME_PLAYLIST_ROWS = 3
 };
 
 typedef struct HomePlaying {
@@ -27,6 +29,11 @@ typedef struct HomeShelf {
     char detail[HOME_TEXT_BYTES];
 } HomeShelf;
 
+typedef struct HomePlaylists {
+    uint32_t count;
+    PlaylistRow rows[HOME_PLAYLIST_ROWS];
+} HomePlaylists;
+
 typedef struct HomeSettings {
     const char *bluetooth;
     const char *equalizer;
@@ -40,6 +47,7 @@ typedef struct HomeView {
     int battery_percent;
     HomePlaying playing;
     HomeShelf shelf;
+    HomePlaylists playlists;
     HomeSettings settings;
 } HomeView;
 

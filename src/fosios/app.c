@@ -6,17 +6,24 @@
 #include "core/resident.h"
 #include "core/string_builder.h"
 #include "engine/card_files.h"
+#include "engine/cover_cache.h"
 #include "engine/equalizer_store.h"
 #include "engine/library_rescan.h"
 #include "engine/library_store.h"
 #include "engine/player.h"
 #include "engine/settings_store.h"
+#include "fosios/catalog.h"
 #include "fosios/chrome.h"
+#include "fosios/cover.h"
 #include "fosios/home.h"
 #include "fosios/home_view.h"
 #include "fosios/input.h"
 #include "fosios/motion.h"
+#include "fosios/now_playing.h"
 #include "fosios/palette.h"
+#include "fosios/playlists.h"
+#include "fosios/shelf.h"
+#include "fosios/tracklist.h"
 #include "gfx/strip_renderer.h"
 #include "hal/audio.h"
 #include "hal/clock.h"
@@ -30,11 +37,18 @@ enum {
     SCREEN_WIDTH = HAL_DISPLAY_SHORT_SIDE,
     SCREEN_HEIGHT = HAL_DISPLAY_LONG_SIDE,
     STRIP_HEIGHT = 16,
-    INFO_REFRESH_MS = 500
+    INFO_REFRESH_MS = 500,
+    STACK_DEPTH = 5,
+    SEEK_APPLY_MS = 200,
+    NO_ALBUM = -1
 };
 
 typedef enum ScreenKind {
     SCREEN_HOME,
+    SCREEN_SHELF,
+    SCREEN_PLAYLISTS,
+    SCREEN_TRACKS,
+    SCREEN_NOW_PLAYING,
     SCREEN_SOURCE
 } ScreenKind;
 
@@ -48,9 +62,25 @@ typedef struct FosiosApp {
     Input input;
     Home home;
     HomeView view;
-    ScreenKind screen;
+    ScreenKind stack[STACK_DEPTH];
+    int depth;
     ScreenKind leaving;
     HomeSource opened;
+    Shelf shelf;
+    int shelf_position;
+    Playlists playlists;
+    TrackList tracks;
+    NowPlaying now_playing;
+    PlayQueueCursor cursors[NOW_PLAYING_AROUND];
+    int around_track;
+    char context[CATALOG_TEXT_BYTES + 16];
+    char format[24];
+    int32_t seek_pending_ms;
+    uint32_t seek_applied_ms;
+    CoverArt shelf_art;
+    CoverArt tracks_art;
+    int full_album;
+    CoverCache covers;
     Slide slide;
     Toast toast;
     uint32_t volume_until_ms;
@@ -123,6 +153,16 @@ static bool has_track(void)
     return playback().has_track;
 }
 
+static const Library *library(void)
+{
+    return &app.library.library;
+}
+
+static ScreenKind top(void)
+{
+    return app.stack[app.depth - 1];
+}
+
 static void show_toast(const char *text)
 {
     app.toast = (Toast){.text = text, .until_ms = app.now_ms + CHROME_TOAST_MS};
@@ -130,33 +170,8 @@ static void show_toast(const char *text)
 
 static void refresh_sources(void)
 {
-    home_set_sources(&app.home, home_sources(has_track(), false, false, false));
-}
-
-static void read_string(uint32_t offset, char *buffer, size_t capacity)
-{
-    if (!library_read_string(&app.library.library, offset, buffer, capacity)) {
-        buffer[0] = '\0';
-    }
-}
-
-static void read_artist(uint16_t artist, char *buffer, size_t capacity)
-{
-    LibraryGroup group;
-    buffer[0] = '\0';
-    if (library_read_group(&app.library.library, LIBRARY_ARTISTS, artist, &group)) {
-        read_string(group.name, buffer, capacity);
-    }
-}
-
-static void join(char *buffer, size_t capacity, const char *left, const char *right)
-{
-    StringBuilder builder = string_builder_make(buffer, capacity);
-    string_builder_append(&builder, left);
-    if (left[0] != '\0' && right[0] != '\0') {
-        string_builder_append(&builder, " \xC2\xB7 ");
-    }
-    string_builder_append(&builder, right);
+    bool playlists = playlists_count(library()) > 0;
+    home_set_sources(&app.home, home_sources(has_track(), playlists, false, false));
 }
 
 static const char *codec_name(HalAudioCodec codec)
@@ -191,38 +206,48 @@ static void refresh_playing(void)
     playing->position_ms = status.position_ms;
     playing->duration_ms = status.duration_ms;
     describe_format(status.format, playing->format, sizeof playing->format);
-    LibraryTrack track;
-    LibraryAlbum album;
-    if (!status.has_track || !library_read_track(&app.library.library, status.track, &track)) {
+    describe_format(status.format, app.format, sizeof app.format);
+    CatalogTrack track;
+    if (!status.has_track || !catalog_track(library(), status.track, &track)) {
         return;
     }
-    char artist[HOME_TEXT_BYTES];
-    char album_title[HOME_TEXT_BYTES] = "";
-    read_string(track.title, playing->title, sizeof playing->title);
-    read_artist(track.artist, artist, sizeof artist);
-    if (library_read_album(&app.library.library, track.album, &album)) {
-        read_string(album.title, album_title, sizeof album_title);
-    }
-    join(playing->detail, sizeof playing->detail, artist, album_title);
+    StringBuilder title = string_builder_make(playing->title, sizeof playing->title);
+    string_builder_append(&title, track.title);
+    catalog_join(playing->detail, sizeof playing->detail, track.artist, track.album_title);
 }
 
 static void refresh_shelf(void)
 {
     HomeShelf *shelf = &app.view.shelf;
-    shelf->albums = library_count(&app.library.library, LIBRARY_ALBUMS);
-    LibraryAlbum album;
-    if (shelf->albums == 0 || !library_read_album(&app.library.library, shelf->current, &album)) {
+    BrowseQuery albums = browse_root_query(BROWSE_ALBUMS);
+    shelf->albums = catalog_count(library(), albums);
+    shelf->current = (uint32_t)app.shelf_position;
+    uint16_t index;
+    CatalogAlbum album;
+    if (shelf->albums == 0 ||
+        !catalog_index_at(library(), albums, (uint32_t)app.shelf_position, &index) ||
+        !catalog_album(library(), index, &album)) {
         return;
     }
-    char artist[HOME_TEXT_BYTES];
     char year[8] = "";
-    read_string(album.title, shelf->title, sizeof shelf->title);
-    read_artist(album.album_artist, artist, sizeof artist);
+    StringBuilder title = string_builder_make(shelf->title, sizeof shelf->title);
+    string_builder_append(&title, album.title);
     if (album.year != 0) {
         StringBuilder builder = string_builder_make(year, sizeof year);
         string_builder_append_unsigned(&builder, album.year);
     }
-    join(shelf->detail, sizeof shelf->detail, artist, year);
+    catalog_join(shelf->detail, sizeof shelf->detail, album.artist, year);
+}
+
+static void refresh_playlists(void)
+{
+    HomePlaylists *playlists = &app.view.playlists;
+    playlists->count = playlists_count(library());
+    for (uint32_t index = 0; index < HOME_PLAYLIST_ROWS; index++) {
+        playlists->rows[index].valid =
+            index < playlists->count &&
+            playlists_read_row(library(), index, &playlists->rows[index]);
+    }
 }
 
 static void refresh_clock_and_battery(void)
@@ -263,31 +288,169 @@ static void refresh_view(void)
     refresh_sources();
 }
 
+static void push(ScreenKind screen)
+{
+    if (app.depth >= STACK_DEPTH) {
+        return;
+    }
+    app.leaving = top();
+    app.stack[app.depth++] = screen;
+    slide_start(&app.slide, 1, app.now_ms, app.reduce_motion);
+}
+
+static void open_now_playing(void)
+{
+    now_playing_open(&app.now_playing);
+    app.around_track = -1;
+    push(SCREEN_NOW_PLAYING);
+}
+
+static ScreenKind screen_of(HomeSource source)
+{
+    switch (source) {
+    case HOME_PLAYLISTS:
+        return SCREEN_PLAYLISTS;
+    case HOME_SHELF:
+        return SCREEN_SHELF;
+    case HOME_PLAYING:
+        return SCREEN_NOW_PLAYING;
+    case HOME_RADIO:
+    case HOME_BOOKS:
+    case HOME_PODCASTS:
+    case HOME_SETTINGS:
+    case HOME_SOURCE_COUNT:
+        return SCREEN_SOURCE;
+    }
+    return SCREEN_SOURCE;
+}
+
 static void open_source(HomeSource source)
 {
     if (source == HOME_BOOKS || source == HOME_PODCASTS) {
         show_toast("Not built yet");
         return;
     }
-    if (source == HOME_PLAYING && playback().state == PLAYER_PAUSED) {
-        player_toggle_pause(&app.player);
-    }
     app.opened = source;
-    app.leaving = app.screen;
-    app.screen = SCREEN_SOURCE;
-    slide_start(&app.slide, 1, app.now_ms, app.reduce_motion);
+    ScreenKind screen = screen_of(source);
+    if (screen == SCREEN_SHELF) {
+        shelf_open(&app.shelf, library(), app.shelf_position);
+    } else if (screen == SCREEN_PLAYLISTS) {
+        playlists_open(&app.playlists, library(), 0);
+    } else if (screen == SCREEN_NOW_PLAYING) {
+        if (playback().state == PLAYER_PAUSED) {
+            player_toggle_pause(&app.player);
+        }
+        open_now_playing();
+        return;
+    }
+    push(screen);
 }
 
 static void go_home(void)
 {
-    if (app.screen == SCREEN_HOME) {
+    if (app.depth == 1) {
         show_toast("Already home");
         return;
     }
-    app.leaving = app.screen;
-    app.screen = SCREEN_HOME;
+    app.leaving = top();
+    app.depth = 1;
+    app.now_playing.seeking = 0;
     home_point_at(&app.home, app.opened, app.now_ms);
     slide_start(&app.slide, -1, app.now_ms, app.reduce_motion);
+}
+
+static void open_album(void)
+{
+    uint16_t album;
+    if (shelf_selected_album(&app.shelf, &album)) {
+        tracklist_open_album(&app.tracks, library(), album);
+        push(SCREEN_TRACKS);
+    }
+}
+
+static void open_playlist(void)
+{
+    uint16_t playlist;
+    if (playlists_selected(&app.playlists, &playlist)) {
+        tracklist_open_playlist(&app.tracks, library(), playlist);
+        push(SCREEN_TRACKS);
+    }
+}
+
+static void play_from_tracks(void)
+{
+    PlayerListStart start = {.source = app.tracks.query,
+                             .position = (uint32_t)app.tracks.list.selected,
+                             .seed = app.now_ms,
+                             .in_order = true,
+                             .shuffled = false};
+    if (app.tracks.list.count == 0 || !player_play_from(&app.player, start)) {
+        show_toast("Can't play this");
+        return;
+    }
+    StringBuilder context = string_builder_make(app.context, sizeof app.context);
+    string_builder_append(&context, app.tracks.playlist ? "PLAYLIST \xC2\xB7 " : "ALBUM \xC2\xB7 ");
+    for (const char *letter = app.tracks.title; *letter != '\0'; letter++) {
+        char value = *letter;
+        string_builder_append_char(&context,
+                                   value >= 'a' && value <= 'z' ? (char)(value - 32) : value);
+    }
+    open_now_playing();
+}
+
+static void now_playing_ok(void)
+{
+    if (!now_playing_previewing(&app.now_playing)) {
+        player_toggle_pause(&app.player);
+        return;
+    }
+    int slot = app.now_playing.preview + NOW_PLAYING_LOOK_BACK;
+    if (player_jump_to_queue(&app.player, app.cursors[slot])) {
+        if (playback().state == PLAYER_PAUSED) {
+            player_toggle_pause(&app.player);
+        }
+    }
+    now_playing_open(&app.now_playing);
+    app.around_track = -1;
+}
+
+static void start_seeking(int direction)
+{
+    app.now_playing.seeking = direction;
+    app.now_playing.seek_started_ms = app.now_ms;
+    app.seek_applied_ms = app.now_ms;
+    app.seek_pending_ms = 0;
+}
+
+static void apply_seek(void)
+{
+    PlayerStatus status = playback();
+    int64_t target = (int64_t)status.position_ms + app.seek_pending_ms;
+    int64_t last = status.duration_ms > 1000 ? (int64_t)status.duration_ms - 1000 : 0;
+    target = target < 0 ? 0 : (target > last ? last : target);
+    if (app.seek_pending_ms != 0) {
+        player_seek(&app.player, (uint32_t)target);
+    }
+    app.seek_pending_ms = 0;
+    app.seek_applied_ms = app.now_ms;
+}
+
+static void stop_seeking(void)
+{
+    apply_seek();
+    app.now_playing.seeking = 0;
+}
+
+static void follow_seek(uint32_t elapsed)
+{
+    if (app.now_playing.seeking == 0) {
+        return;
+    }
+    int32_t rate = (int32_t)now_playing_seek_rate(&app.now_playing, app.now_ms);
+    app.seek_pending_ms += app.now_playing.seeking * rate * (int32_t)elapsed;
+    if (app.now_ms - app.seek_applied_ms >= SEEK_APPLY_MS) {
+        apply_seek();
+    }
 }
 
 static void change_volume(int direction)
@@ -302,7 +465,8 @@ static void set_display(bool on)
     hal_display_set_power(on);
     app.lit = on;
     if (on) {
-        app.screen = SCREEN_HOME;
+        app.depth = 1;
+        app.now_playing.seeking = 0;
         app.slide.active = false;
         refresh_view();
         home_point_at(&app.home, home_wake_source(has_track()), app.now_ms);
@@ -345,26 +509,79 @@ static void act_in_the_dark(InputAction action)
     }
 }
 
+static void turn(InputAction action)
+{
+    switch (top()) {
+    case SCREEN_HOME:
+        home_turn(&app.home, action.direction, action.time_ms);
+        return;
+    case SCREEN_SHELF:
+        shelf_turn(&app.shelf, action.direction, action.fast, app.now_ms);
+        app.shelf_position = app.shelf.list.selected;
+        return;
+    case SCREEN_PLAYLISTS:
+        pointer_list_turn(&app.playlists.list, action.direction);
+        return;
+    case SCREEN_TRACKS:
+        pointer_list_turn(&app.tracks.list, action.direction);
+        return;
+    case SCREEN_NOW_PLAYING:
+        (void)now_playing_turn(&app.now_playing, action.direction, app.now_ms);
+        return;
+    case SCREEN_SOURCE:
+        return;
+    }
+}
+
+static void press_ok(void)
+{
+    switch (top()) {
+    case SCREEN_HOME:
+        open_source(app.home.selected);
+        return;
+    case SCREEN_SHELF:
+        open_album();
+        return;
+    case SCREEN_PLAYLISTS:
+        open_playlist();
+        return;
+    case SCREEN_TRACKS:
+        play_from_tracks();
+        return;
+    case SCREEN_NOW_PLAYING:
+        now_playing_ok();
+        return;
+    case SCREEN_SOURCE:
+        return;
+    }
+}
+
 static void act_on_screen(InputAction action)
 {
     switch (action.kind) {
     case INPUT_TURN:
-        if (app.screen == SCREEN_HOME) {
-            home_turn(&app.home, action.direction, action.time_ms);
-        }
+        turn(action);
         return;
     case INPUT_OK:
-        if (app.screen == SCREEN_HOME) {
-            open_source(app.home.selected);
-        }
+        press_ok();
         return;
     case INPUT_HOME:
         go_home();
         return;
     case INPUT_VOLUME:
-    case INPUT_VOLUME_HOLD:
-    case INPUT_VOLUME_REPEAT:
         change_volume(action.direction);
+        return;
+    case INPUT_VOLUME_HOLD:
+        if (top() == SCREEN_NOW_PLAYING && has_track()) {
+            start_seeking(action.direction);
+        } else {
+            change_volume(action.direction);
+        }
+        return;
+    case INPUT_VOLUME_REPEAT:
+        if (top() != SCREEN_NOW_PLAYING) {
+            change_volume(action.direction);
+        }
         return;
     case INPUT_POWER:
         set_display(false);
@@ -373,6 +590,9 @@ static void act_on_screen(InputAction action)
         power_off();
         return;
     case INPUT_VOLUME_RELEASE:
+        if (app.now_playing.seeking != 0) {
+            stop_seeking();
+        }
         return;
     }
 }
@@ -396,12 +616,8 @@ static void read_input(void)
     }
 }
 
-static void draw_screen(Canvas *canvas, ScreenKind screen)
+static void draw_placeholder(Canvas *canvas)
 {
-    if (screen == SCREEN_HOME) {
-        home_view_draw(canvas, &app.home, &app.view, app.now_ms);
-        return;
-    }
     char label[32];
     StringBuilder builder = string_builder_make(label, sizeof label);
     for (const char *letter = home_source_name(app.opened); *letter != '\0'; letter++) {
@@ -410,6 +626,50 @@ static void draw_screen(Canvas *canvas, ScreenKind screen)
                                    value >= 'a' && value <= 'z' ? (char)(value - 32) : value);
     }
     chrome_placeholder(canvas, app.palette, label, app.view.battery_percent);
+}
+
+static NowPlayingLook now_playing_look(void)
+{
+    PlayerStatus status = playback();
+    int64_t position = (int64_t)status.position_ms + app.seek_pending_ms;
+    position = position < 0 ? 0 : position;
+    position = position > status.duration_ms ? status.duration_ms : position;
+    NowPlayingState state = {.playing = status.state == PLAYER_PLAYING,
+                             .position_ms = (uint32_t)position,
+                             .duration_ms = status.duration_ms,
+                             .context = app.context[0] != '\0' ? app.context : "NOW PLAYING",
+                             .format = app.format};
+    return (NowPlayingLook){.palette = app.palette,
+                            .battery_percent = app.view.battery_percent,
+                            .now_ms = app.now_ms,
+                            .state = state};
+}
+
+static void draw_screen(Canvas *canvas, ScreenKind screen)
+{
+    switch (screen) {
+    case SCREEN_HOME:
+        home_view_draw(canvas, &app.home, &app.view, app.now_ms);
+        return;
+    case SCREEN_SHELF:
+        shelf_draw(canvas, &app.shelf,
+                   (ShelfLook){app.palette, app.shelf_art, app.view.battery_percent, app.now_ms});
+        return;
+    case SCREEN_PLAYLISTS:
+        playlists_draw(canvas, &app.playlists, app.palette, app.view.battery_percent);
+        return;
+    case SCREEN_TRACKS:
+        tracklist_draw(canvas, &app.tracks,
+                       (TrackListLook){app.palette, app.tracks_art, app.view.battery_percent,
+                                       has_track() ? playback().track : -1});
+        return;
+    case SCREEN_NOW_PLAYING:
+        now_playing_draw(canvas, &app.now_playing, now_playing_look());
+        return;
+    case SCREEN_SOURCE:
+        draw_placeholder(canvas);
+        return;
+    }
 }
 
 static void draw_shifted(Canvas *canvas, ScreenKind screen, int dx)
@@ -434,11 +694,11 @@ static void draw_frame(void *context, Canvas *canvas)
     (void)context;
     int offset = slide_offset(&app.slide, SCREEN_WIDTH, app.now_ms);
     if (offset == 0) {
-        draw_screen(canvas, app.screen);
+        draw_screen(canvas, top());
     } else {
         int direction = app.slide.direction;
         draw_shifted(canvas, app.leaving, (offset - SCREEN_WIDTH) * direction);
-        draw_shifted(canvas, app.screen, offset * direction);
+        draw_shifted(canvas, top(), offset * direction);
     }
     draw_overlays(canvas);
 }
@@ -475,10 +735,114 @@ static bool animating(void)
 {
     int32_t rest =
         home_index_of(&app.home, app.home.selected) * MOTION_ONE + app.home.nudge * HOME_NUDGE;
-    return app.slide.active || app.home.position != rest || app.home.nudge != 0 ||
+    bool lists_moving = app.playlists.list.position != app.playlists.list.selected * MOTION_ONE ||
+                        app.tracks.list.position != app.tracks.list.selected * MOTION_ONE;
+    return app.slide.active || app.home.position != rest || app.home.nudge != 0 || lists_moving ||
+           shelf_animating(&app.shelf, app.now_ms) ||
+           now_playing_animating(&app.now_playing, app.now_ms) ||
            app.home.selected != app.home.readout ||
            home_readout_alpha(&app.home, app.now_ms) < 255 ||
            app.now_ms < app.volume_until_ms + 50 || app.now_ms < app.toast.until_ms + 50;
+}
+
+static CoverArt full_art(int album)
+{
+    CoverArt art = {.present = false,
+                    .placeholder = cover_placeholder_color((uint32_t)album * 2654435761u)};
+    if (album < 0) {
+        return art;
+    }
+    if (app.full_album != album) {
+        app.full_album = album;
+        (void)cover_cache_load_full(&app.covers, (uint16_t)album);
+    }
+    art.present = cover_cache_full(&app.covers, (uint16_t)album, &art.image) == COVER_LOADED;
+    return art;
+}
+
+static CoverArt half_art(int position, uint16_t album)
+{
+    CoverArt art = {.present = false, .placeholder = cover_placeholder_color(album * 2654435761u)};
+    if (cover_cache_half(&app.covers, position, album, &art.image) != COVER_LOADED) {
+        (void)cover_cache_load_half(&app.covers, position, album);
+    }
+    art.present = cover_cache_half(&app.covers, position, album, &art.image) == COVER_LOADED;
+    return art;
+}
+
+static bool step_queue(PlayQueueCursor from, int direction, PlayQueueCursor *next)
+{
+    return play_queue_step(&app.player.queue, from, direction, false, next);
+}
+
+static void fill_direction(int direction, int reach)
+{
+    PlayQueueCursor cursor;
+    bool found = play_queue_neighbor(&app.player.queue, direction, false, &cursor);
+    for (int step = 1; step <= reach && found; step++) {
+        NowPlayingTrack *entry = now_playing_track(&app.now_playing, step * direction);
+        uint16_t track;
+        entry->valid = play_queue_track_at(&app.player.queue, cursor, &track) &&
+                       catalog_track(library(), track, &entry->track);
+        if (entry->valid) {
+            app.cursors[step * direction + NOW_PLAYING_LOOK_BACK] = cursor;
+            entry->art = half_art(step * direction + NOW_PLAYING_LOOK_BACK, entry->track.album);
+        }
+        found = step_queue(cursor, direction, &cursor);
+    }
+}
+
+static void fill_around(void)
+{
+    PlayerStatus status = playback();
+    int current = status.has_track ? status.track : -1;
+    if (current == app.around_track) {
+        return;
+    }
+    app.around_track = current;
+    for (int offset = -NOW_PLAYING_LOOK_BACK; offset <= NOW_PLAYING_LOOK_AHEAD; offset++) {
+        now_playing_track(&app.now_playing, offset)->valid = false;
+    }
+    NowPlayingTrack *now = now_playing_track(&app.now_playing, 0);
+    now->valid = current >= 0 && catalog_track(library(), (uint16_t)current, &now->track);
+    if (now->valid) {
+        now->art = full_art(now->track.album);
+        fill_direction(1, NOW_PLAYING_LOOK_AHEAD);
+        fill_direction(-1, NOW_PLAYING_LOOK_BACK);
+    }
+}
+
+static void prepare_screen(ScreenKind screen)
+{
+    uint16_t album;
+    switch (screen) {
+    case SCREEN_SHELF:
+        shelf_prepare(&app.shelf, library());
+        app.shelf_art = full_art(shelf_selected_album(&app.shelf, &album) ? album : NO_ALBUM);
+        return;
+    case SCREEN_PLAYLISTS:
+        playlists_prepare(&app.playlists, library());
+        return;
+    case SCREEN_TRACKS:
+        tracklist_prepare(&app.tracks, library());
+        app.tracks_art = full_art(app.tracks.cover_album);
+        return;
+    case SCREEN_NOW_PLAYING:
+        fill_around();
+        return;
+    case SCREEN_HOME:
+    case SCREEN_SOURCE:
+        return;
+    }
+}
+
+static void update_screens(uint32_t fraction)
+{
+    home_update(&app.home, app.now_ms, fraction);
+    shelf_update(&app.shelf, fraction);
+    pointer_list_update(&app.playlists.list, fraction);
+    pointer_list_update(&app.tracks.list, fraction);
+    now_playing_update(&app.now_playing, app.now_ms, fraction);
 }
 
 static void follow_screen_timeout(void)
@@ -517,6 +881,7 @@ static void show_cover_progress(uint32_t done, uint32_t total)
 static void rescan_library(void)
 {
     player_release_output(&app.player);
+    cover_cache_close(&app.covers);
     library_store_close(&app.library);
     app.scanned_tracks = 0;
     (void)library_rescan_run((RescanProgress){show_scan_progress, show_cover_progress});
@@ -537,6 +902,7 @@ ECHO_STARTUP_CODE static void start_engine(void)
     player_restore(&app.player);
     settings_store_apply_hardware(&app.settings.settings);
     equalizer_store_apply(&app.equalizer);
+    cover_cache_open(&app.covers, &app.library.library);
 }
 
 ECHO_STARTUP_CODE static void start_up(void)
@@ -546,19 +912,24 @@ ECHO_STARTUP_CODE static void start_up(void)
     app.last_frame_ms = now_ms;
     app.last_activity_ms = now_ms;
     app.display_on = true;
+    app.depth = 1;
+    app.stack[0] = SCREEN_HOME;
+    app.full_album = NO_ALBUM;
+    app.around_track = -1;
     hal_power_confirm_start(false);
     hal_display_set_rotation(HAL_DISPLAY_PORTRAIT);
     input_init(&app.input);
     start_engine();
-    home_init(&app.home, home_sources(has_track(), false, false, false),
+    home_init(&app.home, home_sources(has_track(), playlists_count(library()) > 0, false, false),
               home_wake_source(has_track()), now_ms);
+    refresh_playlists();
     refresh_view();
 }
 
 void app_start(void)
 {
     if (!run_start_up()) {
-        app = (FosiosApp){.palette = palette_of(PALETTE_PAPER), .display_on = true};
+        app = (FosiosApp){.palette = palette_of(PALETTE_PAPER), .display_on = true, .depth = 1};
         hal_display_set_rotation(HAL_DISPLAY_PORTRAIT);
         show_toast("Start-up code missing");
         return;
@@ -575,7 +946,8 @@ void app_step(void)
     app.last_frame_ms = app.now_ms;
     player_update(&app.player, app.now_ms);
     read_input();
-    home_update(&app.home, app.now_ms, motion_ease_fraction(elapsed, app.reduce_motion));
+    follow_seek(elapsed);
+    update_screens(motion_ease_fraction(elapsed, app.reduce_motion));
     if (app.now_ms - app.info_refreshed_ms > INFO_REFRESH_MS) {
         refresh_view();
         app.dirty = true;
@@ -587,6 +959,10 @@ void app_step(void)
     follow_screen_timeout();
     if (app.display_on && (app.dirty || animating())) {
         app.dirty = false;
+        prepare_screen(top());
+        if (app.slide.active) {
+            prepare_screen(app.leaving);
+        }
         render();
     }
 }
@@ -603,12 +979,12 @@ const FrameStats *app_frame_stats(void)
 
 const char *app_screen_title(void)
 {
-    return app.screen == SCREEN_HOME ? "Home" : home_source_name(app.opened);
+    return top() == SCREEN_HOME ? "Home" : home_source_name(app.opened);
 }
 
 int app_screen_depth(void)
 {
-    return app.screen == SCREEN_HOME ? 1 : 2;
+    return app.depth;
 }
 
 void app_show_notice(const char *title, const char *message)
