@@ -17,8 +17,14 @@ typedef struct StationCursor {
     ScheduleWalk walk;
 } StationCursor;
 
+typedef struct StationAhead {
+    uint16_t track;
+    RadioClock starts;
+} StationAhead;
+
 typedef struct StationPlayer {
     bool active;
+    bool live;
     int station;
     StationCursor cursor;
     uint16_t playing;
@@ -36,3 +42,5 @@ bool station_player_tune(StationPlayer *radio, Player *player, const Stations *s
                          int station, RadioClock clock);
 void station_player_follow(StationPlayer *radio, Player *player, const Stations *stations);
 void station_player_leave(StationPlayer *radio);
+int station_player_ahead(const StationPlayer *radio, const Library *library,
+                         const Stations *stations, StationAhead *ahead, int most);

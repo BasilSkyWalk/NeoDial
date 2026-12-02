@@ -5,6 +5,7 @@ add_library(fosios_app STATIC
     cover.c
     draw.c
     fonts.c
+    history_facts.c
     home.c
     home_view.c
     input.c
@@ -18,6 +19,7 @@ add_library(fosios_app STATIC
     setup.c
     shelf.c
     spoken_lists.c
+    station_editor.c
     station_player.c
     tracklist.c
     tuner.c

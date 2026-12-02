@@ -23,6 +23,16 @@ int main(void)
     check_color("ink accent", ink->acc, COLOR_RGB(0xF0, 0x64, 0x3A));
     check_color("ink text is paper bg", ink->ink, paper->bg);
     check_color("unknown kind is paper", palette_of((PaletteKind)99)->bg, paper->bg);
+    check_color("auto at night", palette_of(palette_for_hour(PALETTE_AUTO, 22))->bg, ink->bg);
+    check_color("auto before dawn", palette_of(palette_for_hour(PALETTE_AUTO, 3))->bg, ink->bg);
+    check_color("auto in the morning", palette_of(palette_for_hour(PALETTE_AUTO, 7))->bg,
+                paper->bg);
+    check_color("auto at six", palette_of(palette_for_hour(PALETTE_AUTO, 18))->bg, paper->bg);
+    check_color("auto with no clock", palette_of(palette_for_hour(PALETTE_AUTO, -1))->bg,
+                paper->bg);
+    check_color("ink stays ink", palette_of(palette_for_hour(PALETTE_INK, 12))->bg, ink->bg);
+    check_color("paper stays paper", palette_of(palette_for_hour(PALETTE_PAPER, 23))->bg,
+                paper->bg);
     if (failures != 0) {
         printf("%d failure(s)\n", failures);
         return 1;
