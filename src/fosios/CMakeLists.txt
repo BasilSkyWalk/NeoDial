@@ -1,5 +1,12 @@
 add_library(fosios_app STATIC
     app.c
+    chrome.c
+    draw.c
+    fonts.c
+    home.c
+    home_view.c
+    input.c
+    motion.c
     palette.c
 )
 target_include_directories(fosios_app PUBLIC include)

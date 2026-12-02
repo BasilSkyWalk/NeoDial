@@ -1,0 +1,47 @@
+#pragma once
+
+#include <stdbool.h>
+#include <stdint.h>
+
+#include "fosios/home.h"
+#include "fosios/palette.h"
+#include "gfx/canvas.h"
+
+enum {
+    HOME_TEXT_BYTES = 64
+};
+
+typedef struct HomePlaying {
+    bool playing;
+    char title[HOME_TEXT_BYTES];
+    char detail[HOME_TEXT_BYTES];
+    char format[24];
+    uint32_t position_ms;
+    uint32_t duration_ms;
+} HomePlaying;
+
+typedef struct HomeShelf {
+    uint32_t albums;
+    uint32_t current;
+    char title[HOME_TEXT_BYTES];
+    char detail[HOME_TEXT_BYTES];
+} HomeShelf;
+
+typedef struct HomeSettings {
+    const char *bluetooth;
+    const char *equalizer;
+    const char *sleep_timer;
+    char battery[16];
+} HomeSettings;
+
+typedef struct HomeView {
+    const Palette *palette;
+    char clock[8];
+    int battery_percent;
+    HomePlaying playing;
+    HomeShelf shelf;
+    HomeSettings settings;
+} HomeView;
+
+const char *home_source_name(HomeSource source);
+void home_view_draw(Canvas *canvas, const Home *home, const HomeView *view, uint32_t now_ms);

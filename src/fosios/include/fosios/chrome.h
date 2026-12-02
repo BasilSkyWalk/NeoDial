@@ -1,0 +1,22 @@
+#pragma once
+
+#include <stdint.h>
+
+#include "fosios/palette.h"
+#include "gfx/canvas.h"
+
+enum {
+    CHROME_STATUS_HEIGHT = 26,
+    CHROME_TOAST_MS = 1100,
+    CHROME_VOLUME_MS = 1200
+};
+
+void chrome_status(Canvas *canvas, const Palette *palette, const char *label, int battery_percent);
+void chrome_clock_status(Canvas *canvas, const Palette *palette, const char *clock,
+                         int battery_percent);
+void chrome_toast(Canvas *canvas, const Palette *palette, const char *text);
+void chrome_volume(Canvas *canvas, const Palette *palette, int level, int most);
+void chrome_placeholder(Canvas *canvas, const Palette *palette, const char *label,
+                        int battery_percent);
+void chrome_progress(Canvas *canvas, const Palette *palette, const char *title, const char *detail);
+void chrome_minutes_seconds(char *text, uint32_t milliseconds);

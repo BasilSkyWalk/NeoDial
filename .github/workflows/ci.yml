@@ -23,6 +23,7 @@ jobs:
           install: >-
             git
             mingw-w64-clang-x86_64-clang
+            mingw-w64-clang-x86_64-clang-tools-extra
             mingw-w64-clang-x86_64-cmake
             mingw-w64-clang-x86_64-ninja
             mingw-w64-clang-x86_64-SDL2
@@ -33,6 +34,7 @@ jobs:
         run: |
           clang-format --dry-run -Werror --style=file $(find src tests -name '*.c' -o -name '*.h')
           python engine/tools/check_no_comments.py .
+          python tools/build_fonts.py --check
       - name: Simulator and tests
         run: |
           cmake --preset neo-sim -G Ninja

@@ -1,0 +1,64 @@
+{
+  "character_ranges": [
+    [
+      32,
+      126
+    ],
+    [
+      160,
+      383
+    ],
+    [
+      8211,
+      8212
+    ],
+    [
+      8216,
+      8217
+    ],
+    [
+      8220,
+      8221
+    ],
+    [
+      8226,
+      8226
+    ],
+    [
+      8230,
+      8230
+    ],
+    [
+      8249,
+      8250
+    ]
+  ],
+  "fonts": [
+    {
+      "name": "fosios_regular_10",
+      "file": "../engine/assets/fonts/inter/Inter-Regular.ttf",
+      "size": 10
+    },
+    {
+      "name": "fosios_regular_11",
+      "file": "../engine/assets/fonts/inter/Inter-Regular.ttf",
+      "size": 11
+    },
+    {
+      "name": "fosios_medium_15",
+      "file": "../engine/assets/fonts/inter/Inter-SemiBold.ttf",
+      "size": 15
+    },
+    {
+      "name": "fosios_medium_24",
+      "file": "../engine/assets/fonts/inter/Inter-SemiBold.ttf",
+      "size": 24,
+      "ranges": [
+        [
+          32,
+          126
+        ]
+      ]
+    }
+  ]
+}

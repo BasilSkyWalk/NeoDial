@@ -1,3 +1,5 @@
-add_executable(test_palette test_palette.c)
-target_link_libraries(test_palette PRIVATE fosios_app echo_options)
-add_test(NAME test_palette COMMAND test_palette)
+foreach(fosios_test palette input motion home)
+    add_executable(test_${fosios_test} test_${fosios_test}.c)
+    target_link_libraries(test_${fosios_test} PRIVATE fosios_app echo_options)
+    add_test(NAME test_${fosios_test} COMMAND test_${fosios_test})
+endforeach()
