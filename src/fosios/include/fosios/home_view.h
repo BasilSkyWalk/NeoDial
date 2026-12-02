@@ -47,6 +47,15 @@ typedef struct HomeRadio {
     char song[HOME_TEXT_BYTES];
 } HomeRadio;
 
+typedef struct HomeSpoken {
+    bool present;
+    uint32_t count;
+    uint32_t in_progress;
+    Color color;
+    char title[HOME_TEXT_BYTES];
+    char detail[HOME_TEXT_BYTES];
+} HomeSpoken;
+
 typedef struct HomeSettings {
     const char *bluetooth;
     const char *equalizer;
@@ -62,6 +71,8 @@ typedef struct HomeView {
     HomeShelf shelf;
     HomePlaylists playlists;
     HomeRadio radio;
+    HomeSpoken books;
+    HomeSpoken podcasts;
     HomeSettings settings;
 } HomeView;
 

@@ -13,6 +13,7 @@
 #include "engine/library_store.h"
 #include "engine/player.h"
 #include "engine/settings_store.h"
+#include "engine/spoken_store.h"
 #include "fosios/catalog.h"
 #include "fosios/chrome.h"
 #include "fosios/cover.h"
@@ -23,7 +24,11 @@
 #include "fosios/now_playing.h"
 #include "fosios/palette.h"
 #include "fosios/playlists.h"
+#include "fosios/prefs.h"
+#include "fosios/row_list.h"
+#include "fosios/setup.h"
 #include "fosios/shelf.h"
+#include "fosios/spoken_lists.h"
 #include "fosios/station_player.h"
 #include "fosios/tracklist.h"
 #include "fosios/tuner.h"
@@ -48,6 +53,7 @@ enum {
     HOME_SHELF_SLOT = 9,
     RADIO_SLOT = 10,
     SEEK_APPLY_MS = 200,
+    CLICK_LEVEL = 18000,
     NO_ALBUM = -1
 };
 
@@ -58,6 +64,11 @@ typedef enum ScreenKind {
     SCREEN_TRACKS,
     SCREEN_NOW_PLAYING,
     SCREEN_RADIO,
+    SCREEN_SETTINGS,
+    SCREEN_STATIONS,
+    SCREEN_BOOKS,
+    SCREEN_PODCASTS,
+    SCREEN_EPISODES,
     SCREEN_SOURCE
 } ScreenKind;
 
@@ -104,6 +115,21 @@ typedef struct FosiosApp {
     StationPlayer radio;
     uint32_t stations_done;
     uint32_t stations_total;
+    char sleep_text[24];
+    Prefs prefs;
+    SleepTimer sleep;
+    SpokenStore spoken;
+    bool books_present;
+    bool podcasts_present;
+    RowList settings_list;
+    RowList stations_list;
+    RowList books_list;
+    RowList shows_list;
+    RowList episodes_list;
+    SpokenList books;
+    SpokenList shows;
+    SpokenList episodes;
+    bool summaries_stale;
     Slide slide;
     Toast toast;
     uint32_t volume_until_ms;
@@ -123,14 +149,6 @@ typedef struct FosiosApp {
     Player player;
     FrameStats frame_stats;
 } FosiosApp;
-
-static const char FOSIOS_SETTINGS_PATH[] = "/.echo/fosios.bin";
-
-const CardFile INTERFACE_CARD_FILES[] = {
-    {FOSIOS_SETTINGS_PATH, CARD_FILE_SMALL_BYTES},
-};
-const uint32_t INTERFACE_CARD_FILE_COUNT =
-    sizeof INTERFACE_CARD_FILES / sizeof INTERFACE_CARD_FILES[0];
 
 static FosiosApp app;
 static Color strip_pixels[SCREEN_WIDTH * STRIP_HEIGHT];
@@ -203,7 +221,8 @@ static void show_toast(const char *text)
 static void refresh_sources(void)
 {
     bool playlists = playlists_count(library()) > 0;
-    home_set_sources(&app.home, home_sources(has_track(), playlists, false, false));
+    home_set_sources(&app.home,
+                     home_sources(has_track(), playlists, app.books_present, app.podcasts_present));
 }
 
 static const char *codec_name(HalAudioCodec codec)
@@ -322,13 +341,15 @@ static void refresh_view(void)
 {
     app.info_refreshed_ms = app.now_ms;
     app.view.palette = app.palette;
-    app.view.settings.bluetooth = "Off";
-    app.view.settings.equalizer = "Flat";
-    app.view.settings.sleep_timer = "Off";
+    app.view.settings.bluetooth = "Not yet";
+    app.view.settings.equalizer = setup_equalizer_name(&app.equalizer);
+    setup_sleep_text(&app.sleep, app.now_ms, app.sleep_text, sizeof app.sleep_text);
+    app.view.settings.sleep_timer = app.sleep_text;
     refresh_playing();
     refresh_shelf();
     refresh_clock_and_battery();
     refresh_sources();
+    row_list_refresh(&app.settings_list);
 }
 
 static void push(ScreenKind screen)
@@ -360,8 +381,11 @@ static ScreenKind screen_of(HomeSource source)
     case HOME_RADIO:
         return SCREEN_RADIO;
     case HOME_BOOKS:
+        return SCREEN_BOOKS;
     case HOME_PODCASTS:
+        return SCREEN_PODCASTS;
     case HOME_SETTINGS:
+        return SCREEN_SETTINGS;
     case HOME_SOURCE_COUNT:
         return SCREEN_SOURCE;
     }
@@ -463,12 +487,185 @@ static void follow_radio(void)
     station_player_follow(&app.radio, &app.player, &app.stations);
 }
 
-static void open_source(HomeSource source)
+static void pop_screen(void)
 {
-    if (source == HOME_BOOKS || source == HOME_PODCASTS) {
-        show_toast("Not built yet");
+    if (app.depth <= 1) {
         return;
     }
+    app.leaving = top();
+    app.depth--;
+    slide_start(&app.slide, -1, app.now_ms, app.reduce_motion);
+}
+
+static void copy_text(char *buffer, size_t capacity, const char *text)
+{
+    StringBuilder builder = string_builder_make(buffer, capacity);
+    string_builder_append(&builder, text);
+}
+
+static Setup setup_context(void)
+{
+    return (Setup){.settings = &app.settings,
+                   .equalizer = &app.equalizer,
+                   .prefs = &app.prefs,
+                   .stations = &app.stations,
+                   .sleep = &app.sleep,
+                   .battery_percent = app.view.battery_percent,
+                   .now_ms = app.now_ms};
+}
+
+static void apply_look(void)
+{
+    app.palette = palette_of(app.prefs.palette);
+    app.reduce_motion = app.prefs.reduce_motion;
+    app.view.palette = app.palette;
+}
+
+static void open_stations(void)
+{
+    row_list_open(&app.stations_list, app.stations.count + 1, app.stations.count > 0 ? 1 : 0,
+                  false);
+    push(SCREEN_STATIONS);
+}
+
+static void settings_ok(void)
+{
+    Setup setup = setup_context();
+    switch (setup_press(&setup, app.settings_list.list.selected)) {
+    case SETUP_OPEN_STATIONS:
+        open_stations();
+        break;
+    case SETUP_RESCAN_NOW:
+        app.rescan_wanted = true;
+        break;
+    case SETUP_LOOK_CHANGED:
+        apply_look();
+        break;
+    case SETUP_SAY_LATER:
+        show_toast("Bluetooth comes in a later update");
+        break;
+    case SETUP_CHANGED:
+    case SETUP_NOTHING:
+        break;
+    }
+    row_list_refresh(&app.settings_list);
+}
+
+static bool station_row(void *context, int index, ListRow *row)
+{
+    (void)context;
+    if (index == 0) {
+        copy_text(row->title, sizeof row->title, "\xE2\x80\xB9 Back");
+        return true;
+    }
+    if (index > app.stations.count) {
+        return false;
+    }
+    const Station *station = &app.stations.list[index - 1];
+    copy_text(row->title, sizeof row->title, station->name);
+    StringBuilder detail = string_builder_make(row->detail, sizeof row->detail);
+    string_builder_append(&detail,
+                          station->mine ? "YOUR PLAYLIST \xC2\xB7 " : "AUTOMATIC \xC2\xB7 ");
+    string_builder_append_unsigned(&detail, station->seconds / 3600);
+    string_builder_append(&detail, " H");
+    copy_text(row->value, sizeof row->value, station->hidden ? "Off" : "On");
+    return true;
+}
+
+static void rebuild_band(int keep)
+{
+    app.band_count = stations_visible(&app.stations, app.band);
+    int at = band_index_of(keep);
+    tuner_open(&app.tuner, app.band_count, at == TUNER_NO_STATION ? 0 : at);
+    app.tuner.locked = app.radio.active ? band_index_of(app.radio.station) : TUNER_NO_STATION;
+    app.song.valid = false;
+}
+
+static void stations_ok(void)
+{
+    int index = app.stations_list.list.selected;
+    if (index == 0) {
+        pop_screen();
+        return;
+    }
+    Station *station = &app.stations.list[index - 1];
+    if (!station->hidden && app.band_count <= 1) {
+        show_toast("Keep at least one station");
+        return;
+    }
+    int target = band_target();
+    int keep =
+        app.radio.active ? app.radio.station : (target != TUNER_NO_STATION ? app.band[target] : -1);
+    bool hidden = !station->hidden;
+    if (!station_file_set_hidden(library(), index - 1, hidden)) {
+        show_toast("Couldn't save that");
+        return;
+    }
+    station->hidden = hidden;
+    rebuild_band(keep);
+    show_toast(hidden ? "Hidden from the band" : "Back on the band");
+    row_list_refresh(&app.stations_list);
+}
+
+static bool spoken_row(void *context, int index, ListRow *row)
+{
+    return spoken_list_row(context, library(), &app.spoken, index, row);
+}
+
+static void play_spoken(const SpokenList *list, const RowList *rows, const char *kind,
+                        const char *name)
+{
+    leave_radio();
+    if (!spoken_list_play(list, library(), &app.spoken, &app.player, rows->list.selected)) {
+        show_toast("Can't play this");
+        return;
+    }
+    StringBuilder context = string_builder_make(app.context, sizeof app.context);
+    string_builder_append(&context, kind);
+    string_builder_append(&context, " \xC2\xB7 ");
+    string_builder_append(&context, name);
+    spoken_upper(app.context);
+    app.summaries_stale = true;
+    open_now_playing();
+}
+
+static const char *selected_title(const RowList *rows)
+{
+    int slot = rows->list.selected - rows->window_first;
+    return slot >= 0 && slot < ROW_LIST_WINDOW && rows->rows[slot].valid ? rows->rows[slot].title
+                                                                         : "";
+}
+
+static void books_ok(void)
+{
+    play_spoken(&app.books, &app.books_list, "BOOK", selected_title(&app.books_list));
+}
+
+static void shows_ok(void)
+{
+    BrowseItem item;
+    if (!spoken_list_item(&app.shows, library(), app.shows_list.list.selected, &item)) {
+        return;
+    }
+    if (item.kind != BROWSE_ITEM_FOLDER) {
+        play_spoken(&app.shows, &app.shows_list, "PODCAST", selected_title(&app.shows_list));
+        return;
+    }
+    if (!spoken_list_open(&app.episodes, library(), &app.shows, app.shows_list.list.selected)) {
+        show_toast("No episodes yet");
+        return;
+    }
+    row_list_open(&app.episodes_list, (int)app.episodes.count, 0, false);
+    push(SCREEN_EPISODES);
+}
+
+static void episodes_ok(void)
+{
+    play_spoken(&app.episodes, &app.episodes_list, "PODCAST", app.episodes.title);
+}
+
+static void open_source(HomeSource source)
+{
     app.opened = source;
     ScreenKind screen = screen_of(source);
     if (screen == SCREEN_SHELF) {
@@ -478,6 +675,20 @@ static void open_source(HomeSource source)
     } else if (screen == SCREEN_RADIO) {
         open_radio();
         return;
+    } else if (screen == SCREEN_SETTINGS) {
+        row_list_open(&app.settings_list, SETUP_ROW_COUNT, 0, true);
+    } else if (screen == SCREEN_BOOKS) {
+        if (!spoken_list_shelf(&app.books, library(), SPOKEN_AUDIOBOOK)) {
+            show_toast("No books on the card");
+            return;
+        }
+        row_list_open(&app.books_list, (int)app.books.count, 0, false);
+    } else if (screen == SCREEN_PODCASTS) {
+        if (!spoken_list_shelf(&app.shows, library(), SPOKEN_PODCAST)) {
+            show_toast("No podcasts on the card");
+            return;
+        }
+        row_list_open(&app.shows_list, (int)app.shows.count, 0, false);
     } else if (screen == SCREEN_NOW_PLAYING) {
         if (playback().state == PLAYER_PAUSED) {
             player_toggle_pause(&app.player);
@@ -497,6 +708,7 @@ static void go_home(void)
     app.leaving = top();
     app.depth = 1;
     app.now_playing.seeking = 0;
+    app.summaries_stale = true;
     home_point_at(&app.home, app.opened, app.now_ms);
     slide_start(&app.slide, -1, app.now_ms, app.reduce_motion);
 }
@@ -602,6 +814,15 @@ static void change_volume(int direction)
     app.volume_until_ms = app.now_ms + CHROME_VOLUME_MS;
 }
 
+static void remember(void)
+{
+    app.prefs.needle = app.tuner.target;
+    app.prefs.station_id =
+        app.radio.active ? app.stations.list[app.radio.station].id : PREFS_NO_STATION;
+    (void)prefs_save(&app.prefs);
+    spoken_store_flush(&app.spoken, playback(), app.now_ms);
+}
+
 static void set_display(bool on)
 {
     app.display_on = on;
@@ -611,15 +832,18 @@ static void set_display(bool on)
         app.depth = 1;
         app.now_playing.seeking = 0;
         app.slide.active = false;
+        app.summaries_stale = true;
         refresh_view();
         home_point_at(&app.home, home_wake_source(has_track()), app.now_ms);
     } else {
+        remember();
         player_save(&app.player);
     }
 }
 
 static void power_off(void)
 {
+    remember();
     settings_store_capture(&app.settings, playback());
     settings_store_save(&app.settings);
     player_save(&app.player);
@@ -676,6 +900,21 @@ static void turn(InputAction action)
     case SCREEN_RADIO:
         tuner_turn(&app.tuner, action.direction, app.now_ms);
         return;
+    case SCREEN_SETTINGS:
+        row_list_turn(&app.settings_list, action.direction);
+        return;
+    case SCREEN_STATIONS:
+        row_list_turn(&app.stations_list, action.direction);
+        return;
+    case SCREEN_BOOKS:
+        row_list_turn(&app.books_list, action.direction);
+        return;
+    case SCREEN_PODCASTS:
+        row_list_turn(&app.shows_list, action.direction);
+        return;
+    case SCREEN_EPISODES:
+        row_list_turn(&app.episodes_list, action.direction);
+        return;
     case SCREEN_SOURCE:
         return;
     }
@@ -701,6 +940,21 @@ static void press_ok(void)
         return;
     case SCREEN_RADIO:
         radio_ok();
+        return;
+    case SCREEN_SETTINGS:
+        settings_ok();
+        return;
+    case SCREEN_STATIONS:
+        stations_ok();
+        return;
+    case SCREEN_BOOKS:
+        books_ok();
+        return;
+    case SCREEN_PODCASTS:
+        shows_ok();
+        return;
+    case SCREEN_EPISODES:
+        episodes_ok();
         return;
     case SCREEN_SOURCE:
         return;
@@ -759,6 +1013,9 @@ static void read_input(void)
     while (input_next(&app.input, &action)) {
         app.last_activity_ms = app.now_ms;
         app.dirty = true;
+        if (app.display_on && action.kind == INPUT_TURN && app.prefs.wheel_clicks) {
+            hal_audio_click(CLICK_LEVEL);
+        }
         if (app.display_on) {
             act_on_screen(action);
         } else {
@@ -796,6 +1053,47 @@ static NowPlayingLook now_playing_look(void)
                             .state = state};
 }
 
+static void count_label(char *label, size_t capacity, const char *name, uint32_t count,
+                        const char *what)
+{
+    StringBuilder builder = string_builder_make(label, capacity);
+    string_builder_append(&builder, name);
+    string_builder_append(&builder, " \xC2\xB7 ");
+    string_builder_append_unsigned(&builder, count);
+    string_builder_append(&builder, what);
+}
+
+static void draw_list_screen(Canvas *canvas, ScreenKind screen)
+{
+    char label[CATALOG_TEXT_BYTES + 16];
+    RowListLook look = {.palette = app.palette,
+                        .battery_percent = app.view.battery_percent,
+                        .label = label,
+                        .hint = "OK PLAYS \xC2\xB7 HOLD OK FOR HOME"};
+    const RowList *rows = &app.settings_list;
+    if (screen == SCREEN_SETTINGS) {
+        copy_text(label, sizeof label, "SETTINGS");
+        look.hint = "OK CHANGES \xC2\xB7 HOLD OK FOR HOME";
+    } else if (screen == SCREEN_STATIONS) {
+        copy_text(label, sizeof label, "SETTINGS \xC2\xB7 RADIO STATIONS");
+        look.hint = "OK SHOWS OR HIDES \xC2\xB7 HOLD OK FOR HOME";
+        rows = &app.stations_list;
+    } else if (screen == SCREEN_BOOKS) {
+        count_label(label, sizeof label, "BOOKS", app.books.count, "");
+        look.note = "PICKS UP WHERE YOU LEFT OFF";
+        rows = &app.books_list;
+    } else if (screen == SCREEN_PODCASTS) {
+        count_label(label, sizeof label, "PODCASTS", app.shows.count, " SHOWS");
+        look.hint = "OK OPENS \xC2\xB7 HOLD OK FOR HOME";
+        rows = &app.shows_list;
+    } else {
+        copy_text(label, sizeof label, app.episodes.title);
+        spoken_upper(label);
+        rows = &app.episodes_list;
+    }
+    row_list_draw(canvas, rows, look);
+}
+
 static void draw_screen(Canvas *canvas, ScreenKind screen)
 {
     switch (screen) {
@@ -824,6 +1122,13 @@ static void draw_screen(Canvas *canvas, ScreenKind screen)
                                .now_ms = app.now_ms,
                                .band = {&app.stations, app.band, app.band_count},
                                .song = &app.song});
+        return;
+    case SCREEN_SETTINGS:
+    case SCREEN_STATIONS:
+    case SCREEN_BOOKS:
+    case SCREEN_PODCASTS:
+    case SCREEN_EPISODES:
+        draw_list_screen(canvas, screen);
         return;
     case SCREEN_SOURCE:
         draw_placeholder(canvas);
@@ -894,8 +1199,15 @@ static bool animating(void)
 {
     int32_t rest =
         home_index_of(&app.home, app.home.selected) * MOTION_ONE + app.home.nudge * HOME_NUDGE;
-    bool lists_moving = app.playlists.list.position != app.playlists.list.selected * MOTION_ONE ||
-                        app.tracks.list.position != app.tracks.list.selected * MOTION_ONE;
+    const PointerList *lists[] = {&app.playlists.list,     &app.tracks.list,
+                                  &app.settings_list.list, &app.stations_list.list,
+                                  &app.books_list.list,    &app.shows_list.list,
+                                  &app.episodes_list.list};
+    bool lists_moving = false;
+    for (size_t index = 0; index < sizeof lists / sizeof lists[0]; index++) {
+        lists_moving =
+            lists_moving || lists[index]->position != lists[index]->selected * MOTION_ONE;
+    }
     return app.slide.active || app.home.position != rest || app.home.nudge != 0 || lists_moving ||
            shelf_animating(&app.shelf, app.now_ms) ||
            now_playing_animating(&app.now_playing, app.now_ms) ||
@@ -1018,8 +1330,31 @@ static void prepare_radio_readout(void)
                  app.song.valid ? app.song.artist : "");
 }
 
+static void fill_summary(HomeSpoken *spoken, SpokenKind kind)
+{
+    SpokenSummary summary = spoken_list_summary(library(), &app.spoken, kind);
+    spoken->present = summary.present;
+    spoken->count = summary.count;
+    spoken->in_progress = summary.in_progress;
+    spoken->color = cover_placeholder_color(kind == SPOKEN_PODCAST ? 0x2F5D50u : 0x7A5C3Eu);
+    copy_text(spoken->title, sizeof spoken->title, summary.title);
+    copy_text(spoken->detail, sizeof spoken->detail, summary.detail);
+}
+
+static void prepare_summaries(void)
+{
+    HomeSource readout = app.home.readout;
+    if (!app.summaries_stale || (readout != HOME_BOOKS && readout != HOME_PODCASTS)) {
+        return;
+    }
+    app.summaries_stale = false;
+    fill_summary(&app.view.books, SPOKEN_AUDIOBOOK);
+    fill_summary(&app.view.podcasts, SPOKEN_PODCAST);
+}
+
 static void prepare_home(void)
 {
+    prepare_summaries();
     if (app.home.readout == HOME_RADIO) {
         prepare_radio_readout();
     }
@@ -1059,6 +1394,23 @@ static void prepare_screen(ScreenKind screen)
     case SCREEN_RADIO:
         refresh_song(tuner_nearest(&app.tuner));
         return;
+    case SCREEN_SETTINGS: {
+        Setup setup = setup_context();
+        row_list_prepare(&app.settings_list, setup_row, &setup);
+        return;
+    }
+    case SCREEN_STATIONS:
+        row_list_prepare(&app.stations_list, station_row, NULL);
+        return;
+    case SCREEN_BOOKS:
+        row_list_prepare(&app.books_list, spoken_row, &app.books);
+        return;
+    case SCREEN_PODCASTS:
+        row_list_prepare(&app.shows_list, spoken_row, &app.shows);
+        return;
+    case SCREEN_EPISODES:
+        row_list_prepare(&app.episodes_list, spoken_row, &app.episodes);
+        return;
     case SCREEN_SOURCE:
         return;
     }
@@ -1072,6 +1424,11 @@ static void update_screens(uint32_t fraction)
     pointer_list_update(&app.tracks.list, fraction);
     now_playing_update(&app.now_playing, app.now_ms, fraction);
     tuner_update(&app.tuner, app.now_ms, fraction);
+    pointer_list_update(&app.settings_list.list, fraction);
+    pointer_list_update(&app.stations_list.list, fraction);
+    pointer_list_update(&app.books_list.list, fraction);
+    pointer_list_update(&app.shows_list.list, fraction);
+    pointer_list_update(&app.episodes_list.list, fraction);
 }
 
 static void follow_screen_timeout(void)
@@ -1168,6 +1525,13 @@ static void ensure_stations(void)
     }
     app.band_count = stations_visible(&app.stations, app.band);
     tuner_open(&app.tuner, app.band_count, 0);
+    app.tuner.target = band_clamp(app.prefs.needle, app.band_count);
+    for (int index = 0; index < app.band_count; index++) {
+        if (app.stations.list[app.band[index]].id == app.prefs.station_id) {
+            tuner_open(&app.tuner, app.band_count, index);
+        }
+    }
+    app.tuner.shown = app.tuner.target;
     station_player_init(&app.radio);
     app.preview = (StationCursor){.station = -1};
     app.song.valid = false;
@@ -1175,6 +1539,7 @@ static void ensure_stations(void)
 
 static void rescan_library(void)
 {
+    spoken_store_flush(&app.spoken, playback(), app.now_ms);
     player_release_output(&app.player);
     album_colors_close(&app.colors);
     cover_cache_close(&app.covers);
@@ -1199,6 +1564,8 @@ ECHO_STARTUP_CODE static void start_engine(void)
     settings_store_apply_hardware(&app.settings.settings);
     equalizer_store_apply(&app.equalizer);
     cover_cache_open(&app.covers, &app.library.library);
+    spoken_store_load(&app.spoken, &app.library.library);
+    player_set_resume(&app.player, spoken_store_resume(&app.spoken));
 }
 
 ECHO_STARTUP_CODE static void start_up(void)
@@ -1216,7 +1583,15 @@ ECHO_STARTUP_CODE static void start_up(void)
     hal_display_set_rotation(HAL_DISPLAY_PORTRAIT);
     input_init(&app.input);
     start_engine();
-    home_init(&app.home, home_sources(has_track(), playlists_count(library()) > 0, false, false),
+    app.prefs = prefs_load();
+    apply_look();
+    uint16_t shelf_folder = 0;
+    app.books_present = spoken_shelf_folder(library(), SPOKEN_AUDIOBOOK, &shelf_folder);
+    app.podcasts_present = spoken_shelf_folder(library(), SPOKEN_PODCAST, &shelf_folder);
+    app.summaries_stale = true;
+    home_init(&app.home,
+              home_sources(has_track(), playlists_count(library()) > 0, app.books_present,
+                           app.podcasts_present),
               home_wake_source(has_track()), now_ms);
     ensure_colors();
     ensure_stations();
@@ -1244,6 +1619,14 @@ void app_step(void)
     uint32_t elapsed = app.now_ms - app.last_frame_ms;
     app.last_frame_ms = app.now_ms;
     player_update(&app.player, app.now_ms);
+    spoken_store_follow(&app.spoken, playback(), app.now_ms);
+    if (setup_sleep_ended(&app.sleep, app.now_ms)) {
+        if (playback().state == PLAYER_PLAYING) {
+            player_toggle_pause(&app.player);
+        }
+        show_toast("Sleep timer ended");
+        app.dirty = true;
+    }
     read_input();
     follow_seek(elapsed);
     update_screens(motion_ease_fraction(elapsed, app.reduce_motion));
@@ -1269,6 +1652,7 @@ void app_step(void)
 
 void app_stop(void)
 {
+    remember();
     player_save(&app.player);
 }
 
@@ -1302,6 +1686,7 @@ void app_wake(void)
 
 void app_release_audio(void)
 {
+    spoken_store_flush(&app.spoken, playback(), hal_clock_milliseconds());
     player_release_output(&app.player);
 }
 

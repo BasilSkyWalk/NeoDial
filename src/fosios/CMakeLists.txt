@@ -13,7 +13,11 @@ add_library(fosios_app STATIC
     palette.c
     playlists.c
     pointer_list.c
+    prefs.c
+    row_list.c
+    setup.c
     shelf.c
+    spoken_lists.c
     station_player.c
     tracklist.c
     tuner.c

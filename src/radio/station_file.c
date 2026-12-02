@@ -285,3 +285,19 @@ ScheduleSource station_members_source(StationMembers *members)
 {
     return (ScheduleSource){.count = members->count, .song_at = song_at, .context = members};
 }
+
+bool station_file_set_hidden(const Library *library, int station, bool hidden)
+{
+    HalFile file;
+    uint32_t count = 0;
+    if (!open_checked(&file, library, &count)) {
+        return false;
+    }
+    hal_file_close(&file);
+    if (station < 0 || (uint32_t)station >= count) {
+        return false;
+    }
+    uint8_t value = hidden;
+    uint32_t offset = STATION_FILE_HEADER_BYTES + (uint32_t)station * STATION_FILE_RECORD_BYTES + 5;
+    return hal_file_write_at(STATION_FILE_PATH, offset, &value, 1);
+}
