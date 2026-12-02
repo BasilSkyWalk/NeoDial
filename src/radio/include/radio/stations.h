@@ -24,8 +24,33 @@ typedef enum StationRule {
     STATION_PLAYLIST,
     STATION_GENRE,
     STATION_DECADE,
-    STATION_ARTIST
+    STATION_ARTIST,
+    STATION_FAVORITES,
+    STATION_FORGOTTEN,
+    STATION_UNPLAYED,
+    STATION_LATE_NIGHT,
+    STATION_RULE_COUNT
 } StationRule;
+
+typedef struct StationFacts {
+    uint16_t year;
+    bool favorite;
+    bool played;
+    bool late;
+    bool forgotten;
+} StationFacts;
+
+typedef struct StationExtras {
+    bool favorites;
+    bool history;
+    bool late_night;
+} StationExtras;
+
+typedef struct StationFactsSource {
+    StationExtras extras;
+    void (*facts)(void *context, uint16_t index, const LibraryTrack *track, StationFacts *facts);
+    void *context;
+} StationFactsSource;
 
 typedef struct Station {
     uint32_t id;
@@ -61,10 +86,12 @@ uint32_t station_id(StationRule rule, const char *name);
 bool station_name(Station *station, const Library *library);
 bool station_resolve(Station *station, const Library *library);
 bool stations_same_text(const char *first, const char *second);
-bool station_includes(const Station *station, const LibraryTrack *track, uint16_t album_year);
+bool station_includes(const Station *station, const LibraryTrack *track, const StationFacts *facts);
+bool station_needs_facts(StationRule rule);
 void stations_count_music(const Library *library, StationTotals *totals);
 int stations_top(const uint32_t *seconds, int count, int wanted, int *chosen);
-void stations_defaults(Stations *stations, const Library *library, StationTotals *totals);
+void stations_defaults(Stations *stations, const Library *library, StationTotals *totals,
+                       StationExtras extras);
 int stations_visible(const Stations *stations, int *band);
 int stations_find(const Stations *stations, StationRule rule, uint16_t subject);
 void stations_merge(Stations *saved, const Stations *defaults, const Library *library);

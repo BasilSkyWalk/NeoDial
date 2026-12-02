@@ -5,18 +5,22 @@
 #include "app/startup.h"
 #include "core/resident.h"
 #include "core/string_builder.h"
+#include "dsp/click.h"
 #include "engine/album_colors.h"
 #include "engine/card_files.h"
+#include "engine/clock_store.h"
 #include "engine/cover_cache.h"
 #include "engine/equalizer_store.h"
 #include "engine/library_rescan.h"
 #include "engine/library_store.h"
+#include "engine/listen_history.h"
 #include "engine/player.h"
 #include "engine/settings_store.h"
 #include "engine/spoken_store.h"
 #include "fosios/catalog.h"
 #include "fosios/chrome.h"
 #include "fosios/cover.h"
+#include "fosios/history_facts.h"
 #include "fosios/home.h"
 #include "fosios/home_view.h"
 #include "fosios/input.h"
@@ -55,6 +59,7 @@ enum {
     RADIO_SLOT = 10,
     SEEK_APPLY_MS = 200,
     CLICK_LEVEL = 18000,
+    STATIC_WHILE_TUNING = BAND_STATIC_MOST / 3,
     NO_ALBUM = -1
 };
 
@@ -150,6 +155,9 @@ typedef struct FosiosApp {
     bool rescan_wanted;
     uint32_t scanned_tracks;
     SettingsStore settings;
+    ClockStore clock;
+    ListenHistory history;
+    uint32_t static_level;
     EqualizerStore equalizer;
     LibraryStore library;
     Player player;
@@ -158,6 +166,7 @@ typedef struct FosiosApp {
 
 static FosiosApp app;
 static StationTotals station_totals;
+static bool stations_stale;
 static Color strip_pixels[SCREEN_WIDTH * STRIP_HEIGHT];
 
 static void start_up(void);
@@ -503,6 +512,23 @@ static void follow_radio(void)
         }
     }
     station_player_follow(&app.radio, &app.player, &app.stations);
+}
+
+static void follow_static(void)
+{
+    uint32_t level = 0;
+    if (app.display_on && top() == SCREEN_RADIO && app.band_count > 0) {
+        uint32_t gain = band_static_gain(tuner_clarity(&app.tuner));
+        bool waiting = !app.radio.active || app.tuner.locked != band_target();
+        if (gain == 0 && waiting) {
+            gain = STATIC_WHILE_TUNING;
+        }
+        level = gain * CLICK_LEVEL_ONE / BAND_ONE;
+    }
+    if (level != 0 || app.static_level != 0) {
+        hal_audio_static(level);
+    }
+    app.static_level = level;
 }
 
 static void pop_screen(void)
@@ -962,8 +988,24 @@ static void set_display(bool on)
     }
 }
 
+static bool history_on(void)
+{
+    return app.settings.settings.options[OPTION_LISTEN_HISTORY] == LISTEN_HISTORY_ON;
+}
+
+static void follow_history(void)
+{
+    PlayerStatus status = playback();
+    if (history_on()) {
+        listen_history_follow(&app.history, library(), &status, app.now_ms);
+    } else {
+        listen_history_close(&app.history, app.now_ms);
+    }
+}
+
 static void power_off(void)
 {
+    listen_history_close(&app.history, app.now_ms);
     remember();
     settings_store_capture(&app.settings, playback());
     settings_store_save(&app.settings);
@@ -1684,11 +1726,32 @@ static void show_station_progress(uint32_t done, uint32_t total)
     hal_system_keep_alive();
 }
 
+static uint32_t today(void)
+{
+    WallCivil civil;
+    return clock_store_now(&app.clock, hal_clock_milliseconds(), &civil)
+               ? wall_clock_days_from_civil(civil.year, civil.month, civil.day)
+               : 0;
+}
+
+static void build_stations(void)
+{
+    static HistoryFacts history;
+    uint32_t bytes = 0;
+    player_release_output(&app.player);
+    void *memory = hal_system_borrow_listing(&bytes);
+    StationFactsSource facts =
+        history_facts_open(&history, library(), memory, bytes, app.clock.clock.zone, today());
+    (void)station_file_build(library(), &app.stations, &station_totals, &facts,
+                             show_station_progress);
+}
+
 static void ensure_stations(void)
 {
-    if (!station_file_load(library(), &app.stations) &&
-        library_count(library(), LIBRARY_TRACKS) > 0) {
-        (void)station_file_build(library(), &app.stations, &station_totals, show_station_progress);
+    bool loaded = !stations_stale && station_file_load(library(), &app.stations);
+    stations_stale = false;
+    if (!loaded && library_count(library(), LIBRARY_TRACKS) > 0) {
+        build_stations();
     }
     station_editor_init(&app.editor, &app.stations, library(), &station_totals,
                         show_station_progress);
@@ -1708,6 +1771,7 @@ static void ensure_stations(void)
 
 static void rescan_library(void)
 {
+    listen_history_close(&app.history, app.now_ms);
     spoken_store_flush(&app.spoken, playback(), app.now_ms);
     player_release_output(&app.player);
     album_colors_close(&app.colors);
@@ -1716,6 +1780,7 @@ static void rescan_library(void)
     app.scanned_tracks = 0;
     (void)library_rescan_run((RescanProgress){show_scan_progress, show_cover_progress});
     app.rescan_wanted = false;
+    stations_stale = true;
     if (!run_start_up()) {
         show_toast("Start-up code missing");
     }
@@ -1725,6 +1790,8 @@ ECHO_STARTUP_CODE static void start_engine(void)
 {
     (void)card_files_prepare(NULL);
     settings_store_load(&app.settings);
+    clock_store_start(&app.clock, &app.settings.settings, hal_clock_milliseconds());
+    app.history.clock = &app.clock.clock;
     equalizer_store_load(&app.equalizer);
     library_store_open(&app.library);
     player_init(&app.player, &app.library.library);
@@ -1788,6 +1855,8 @@ void app_step(void)
     uint32_t elapsed = app.now_ms - app.last_frame_ms;
     app.last_frame_ms = app.now_ms;
     player_update(&app.player, app.now_ms);
+    clock_store_step(&app.clock, app.now_ms);
+    follow_history();
     spoken_store_follow(&app.spoken, playback(), app.now_ms);
     if (setup_sleep_ended(&app.sleep, app.now_ms)) {
         if (playback().state == PLAYER_PLAYING) {
@@ -1800,6 +1869,7 @@ void app_step(void)
     follow_seek(elapsed);
     update_screens(motion_ease_fraction(elapsed, app.reduce_motion));
     follow_radio();
+    follow_static();
     if (app.now_ms - app.info_refreshed_ms > INFO_REFRESH_MS) {
         if (app.prefs.palette == PALETTE_AUTO && current_hour() != app.look_hour) {
             apply_look();
@@ -1824,6 +1894,7 @@ void app_step(void)
 
 void app_stop(void)
 {
+    listen_history_close(&app.history, hal_clock_milliseconds());
     remember();
     player_save(&app.player);
 }
@@ -1858,13 +1929,16 @@ void app_wake(void)
 
 void app_release_audio(void)
 {
+    if (history_on()) {
+        listen_history_note_computer(&app.history, hal_clock_milliseconds());
+    }
     spoken_store_flush(&app.spoken, playback(), hal_clock_milliseconds());
     player_release_output(&app.player);
 }
 
 struct ListenHistory *app_history_to_export(void)
 {
-    return NULL;
+    return history_on() ? &app.history : NULL;
 }
 
 void app_remember_dac_volume(uint8_t level)

@@ -5,6 +5,7 @@ add_library(fosios_app STATIC
     cover.c
     draw.c
     fonts.c
+    history_facts.c
     home.c
     home_view.c
     input.c

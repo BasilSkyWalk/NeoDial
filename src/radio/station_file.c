@@ -19,6 +19,7 @@ const char STATION_LINEUP_PATH[] = "/.echo/radio_lineup.bin";
 
 typedef struct Writer {
     uint32_t tracks;
+    const StationFactsSource *facts;
     const Station *stations;
     int count;
     uint32_t regions[STATIONS_MOST];
@@ -90,15 +91,30 @@ static bool add_member(Writer *writer, int station, uint16_t track, uint32_t dur
     return writer->filled[station] < BATCH || flush(writer, station);
 }
 
+static bool needs_facts(const Writer *writer)
+{
+    for (int station = 0; station < writer->count; station++) {
+        if (station_needs_facts(writer->stations[station].rule)) {
+            return writer->facts != NULL && writer->facts->facts != NULL;
+        }
+    }
+    return false;
+}
+
 static bool write_rule_members(Writer *writer, const Library *library, StationFileProgress progress)
 {
     StationYears years = {.album = LIBRARY_NONE};
+    bool extra = needs_facts(writer);
     for (uint32_t index = 0; index < writer->tracks; index++) {
         LibraryTrack track;
         if (library_read_track(library, index, &track)) {
-            uint16_t year = stations_album_year(library, track.album, &years);
+            StationFacts facts = {.year = stations_album_year(library, track.album, &years),
+                                  .played = true};
+            if (extra) {
+                writer->facts->facts(writer->facts->context, (uint16_t)index, &track, &facts);
+            }
             for (int station = 0; station < writer->count; station++) {
-                if (station_includes(&writer->stations[station], &track, year) &&
+                if (station_includes(&writer->stations[station], &track, &facts) &&
                     !add_member(writer, station, (uint16_t)index, track.duration_ms)) {
                     return false;
                 }
@@ -221,7 +237,7 @@ bool station_lineup_decode(const uint8_t *bytes, Stations *stations)
     }
     for (uint32_t index = 0; index < count; index++) {
         const uint8_t *entry = bytes + LINEUP_HEADER_BYTES + index * LINEUP_ENTRY_BYTES;
-        if (entry[0] > STATION_ARTIST) {
+        if (entry[0] >= STATION_RULE_COUNT) {
             *stations = (Stations){.count = 0};
             return false;
         }
@@ -262,16 +278,18 @@ static bool lineup_load(Stations *stations)
 }
 
 bool station_file_build(const Library *library, Stations *stations, StationTotals *totals,
-                        StationFileProgress progress)
+                        const StationFactsSource *facts, StationFileProgress progress)
 {
     static Stations saved;
-    stations_defaults(stations, library, totals);
+    StationExtras extras = facts != NULL ? facts->extras : (StationExtras){0};
+    stations_defaults(stations, library, totals, extras);
     if (lineup_load(&saved)) {
         stations_merge(&saved, stations, library);
         *stations = saved;
     }
     Writer writer = {
         .tracks = library_count(library, LIBRARY_TRACKS),
+        .facts = facts,
         .stations = stations->list,
         .count = stations->count,
     };
@@ -289,7 +307,7 @@ bool station_file_build(const Library *library, Stations *stations, StationTotal
         built.first = (uint32_t)station * writer.tracks;
         built.members = writer.counts[station];
         built.seconds = writer.seconds[station];
-        if (built.members > 0) {
+        if (built.members > 0 && (built.added || built.seconds >= STATIONS_MIN_SECONDS)) {
             stations->list[kept++] = built;
         }
     }

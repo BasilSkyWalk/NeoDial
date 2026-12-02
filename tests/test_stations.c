@@ -122,7 +122,7 @@ static const Station *named(const char *name)
 static void the_defaults_follow_the_music(void)
 {
     build_library();
-    stations_defaults(&stations, &library, &totals);
+    stations_defaults(&stations, &library, &totals, (StationExtras){0});
     CHECK_EQUAL(6, stations.count);
     CHECK_EQUAL(STATION_EVERYTHING, stations.list[0].rule);
     CHECK(strcmp(stations.list[0].name, "Everything") == 0);
@@ -137,7 +137,7 @@ static void the_defaults_follow_the_music(void)
 static void stations_under_an_hour_are_left_out(void)
 {
     build_library();
-    stations_defaults(&stations, &library, &totals);
+    stations_defaults(&stations, &library, &totals, (StationExtras){0});
     CHECK(named("Short") == NULL);
     CHECK(named("Folk") == NULL);
     CHECK(named(STATIONS_UNKNOWN_GENRE) == NULL);
@@ -146,7 +146,7 @@ static void stations_under_an_hour_are_left_out(void)
 static void the_busier_decade_comes_first(void)
 {
     build_library();
-    stations_defaults(&stations, &library, &totals);
+    stations_defaults(&stations, &library, &totals, (StationExtras){0});
     CHECK(strcmp(stations.list[4].name, "1970s") == 0);
     CHECK(strcmp(stations.list[5].name, "1950s") == 0);
 }
@@ -195,7 +195,7 @@ static void the_file_holds_each_stations_songs(void)
 {
     build_library();
     memory_files_reset();
-    CHECK(station_file_build(&library, &stations, &totals, NULL));
+    CHECK(station_file_build(&library, &stations, &totals, NULL, NULL));
     StationMembers members;
     CHECK(station_members_open(&members, &library, index_of("Everything")));
     CHECK_EQUAL(TRACKS, members.count);
@@ -223,7 +223,7 @@ static void the_station_list_loads_back(void)
 {
     build_library();
     memory_files_reset();
-    CHECK(station_file_build(&library, &stations, &totals, NULL));
+    CHECK(station_file_build(&library, &stations, &totals, NULL, NULL));
     Stations loaded;
     CHECK(station_file_load(&library, &loaded));
     CHECK_EQUAL(stations.count, loaded.count);
@@ -240,7 +240,7 @@ static void a_file_for_another_library_is_ignored(void)
 {
     build_library();
     memory_files_reset();
-    CHECK(station_file_build(&library, &stations, &totals, NULL));
+    CHECK(station_file_build(&library, &stations, &totals, NULL, NULL));
     CHECK(memory_files_patch(STATION_FILE_PATH, 8, 0x5A));
     Stations loaded;
     CHECK(!station_file_load(&library, &loaded));
@@ -254,7 +254,7 @@ static void a_station_plays_from_its_own_songs(void)
 {
     build_library();
     memory_files_reset();
-    CHECK(station_file_build(&library, &stations, &totals, NULL));
+    CHECK(station_file_build(&library, &stations, &totals, NULL, NULL));
     StationMembers members;
     CHECK(station_members_open(&members, &library, index_of("Jazz")));
     ScheduleSource source = station_members_source(&members);
@@ -316,13 +316,13 @@ static void edits_survive_a_rebuild(void)
 {
     build_library();
     memory_files_reset();
-    CHECK(station_file_build(&library, &stations, &totals, NULL));
+    CHECK(station_file_build(&library, &stations, &totals, NULL, NULL));
     int count = stations.count;
     stations.list[index_of("Jazz")].hidden = true;
     CHECK(stations_move(&stations, index_of("1950s"), 0));
     CHECK(station_file_save(&library, &stations));
     Stations before = stations;
-    CHECK(station_file_build(&library, &stations, &totals, NULL));
+    CHECK(station_file_build(&library, &stations, &totals, NULL, NULL));
     CHECK_EQUAL(count, stations.count);
     for (int index = 0; index < count; index++) {
         CHECK(strcmp(before.list[index].name, stations.list[index].name) == 0);
@@ -337,7 +337,7 @@ static void an_added_station_plays_its_artist(void)
 {
     build_library();
     memory_files_reset();
-    CHECK(station_file_build(&library, &stations, &totals, NULL));
+    CHECK(station_file_build(&library, &stations, &totals, NULL, NULL));
     int count = stations.count;
     Station singer = {.rule = STATION_ARTIST,
                       .subject = artist_named("Quiet Singer"),
@@ -359,7 +359,7 @@ static void an_added_station_plays_its_artist(void)
     CHECK(station_file_load(&library, &loaded));
     CHECK_EQUAL(count + 1, loaded.count);
     CHECK(loaded.list[count].added);
-    CHECK(station_file_build(&library, &stations, &totals, NULL));
+    CHECK(station_file_build(&library, &stations, &totals, NULL, NULL));
     CHECK(named("Quiet Singer") != NULL && named("Quiet Singer")->added);
 }
 
@@ -367,7 +367,7 @@ static void a_removed_station_frees_its_room(void)
 {
     build_library();
     memory_files_reset();
-    CHECK(station_file_build(&library, &stations, &totals, NULL));
+    CHECK(station_file_build(&library, &stations, &totals, NULL, NULL));
     Station singer = {
         .rule = STATION_ARTIST, .subject = artist_named("Quiet Singer"), .added = true};
     CHECK(station_name(&singer, &library));
@@ -390,7 +390,7 @@ static void a_lost_station_is_dropped_on_rebuild(void)
 {
     build_library();
     Stations defaults;
-    stations_defaults(&defaults, &library, &totals);
+    stations_defaults(&defaults, &library, &totals, (StationExtras){0});
     Stations saved = {.count = 2};
     saved.list[0] = (Station){.rule = STATION_PLAYLIST, .name = "Gone"};
     saved.list[1] = (Station){.rule = STATION_GENRE, .name = "Rock", .hidden = true};
@@ -406,7 +406,7 @@ static void a_damaged_lineup_is_refused(void)
     static uint8_t bytes[STATION_LINEUP_BYTES];
     Stations back;
     build_library();
-    stations_defaults(&stations, &library, &totals);
+    stations_defaults(&stations, &library, &totals, (StationExtras){0});
     station_lineup_encode(&stations, bytes);
     CHECK(station_lineup_decode(bytes, &back));
     CHECK_EQUAL(stations.count, back.count);
@@ -416,9 +416,62 @@ static void a_damaged_lineup_is_refused(void)
     CHECK_EQUAL(0, back.count);
 }
 
+static bool track_genre_is(const LibraryTrack *track, const char *genre)
+{
+    LibraryGroup group;
+    char name[32];
+    return library_read_group(&library, LIBRARY_GENRES, track->genre, &group) &&
+           library_read_string(&library, group.name, name, sizeof name) && strcmp(name, genre) == 0;
+}
+
+static void fake_facts(void *context, uint16_t index, const LibraryTrack *track,
+                       StationFacts *facts)
+{
+    (void)context;
+    (void)index;
+    facts->favorite = track_genre_is(track, "Jazz");
+    facts->played = track_genre_is(track, "Rock");
+    facts->late = track_genre_is(track, "Folk");
+    facts->forgotten = false;
+}
+
+static void history_stations_follow_the_facts(void)
+{
+    build_library();
+    memory_files_reset();
+    StationFactsSource facts = {
+        .extras = {.favorites = true, .history = true, .late_night = true},
+        .facts = fake_facts,
+    };
+    CHECK(station_file_build(&library, &stations, &totals, &facts, NULL));
+    CHECK(named("Favorites") != NULL);
+    CHECK_EQUAL((uint32_t)JAZZ_TRACKS * 240, named("Favorites")->seconds);
+    CHECK(named("Unplayed") != NULL);
+    CHECK_EQUAL((uint32_t)(TRACKS - ROCK_TRACKS) * 240, named("Unplayed")->seconds);
+    CHECK(named("Forgotten") == NULL);
+    CHECK(named("Late night") == NULL);
+    CHECK(index_of("Favorites") < index_of("Jazz"));
+    CHECK(index_of("Unplayed") > index_of("1950s"));
+    StationMembers members;
+    CHECK(station_members_open(&members, &library, index_of("Favorites")));
+    CHECK(member_artist_is(&members, 0, "Blue Quartet"));
+    station_members_close(&members);
+}
+
+static void no_history_means_no_history_stations(void)
+{
+    build_library();
+    memory_files_reset();
+    CHECK(station_file_build(&library, &stations, &totals, NULL, NULL));
+    CHECK(named("Favorites") == NULL);
+    CHECK(named("Unplayed") == NULL);
+}
+
 int main(void)
 {
     static const CheckCase cases[] = {
+        history_stations_follow_the_facts,
+        no_history_means_no_history_stations,
         the_defaults_follow_the_music,
         stations_under_an_hour_are_left_out,
         the_busier_decade_comes_first,

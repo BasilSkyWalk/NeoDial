@@ -21,7 +21,12 @@ static uint16_t decade_of(uint16_t year)
     return year >= STATIONS_FIRST_DECADE ? (uint16_t)((year - STATIONS_FIRST_DECADE) / 10) : 0xFFFF;
 }
 
-bool station_includes(const Station *station, const LibraryTrack *track, uint16_t album_year)
+bool station_needs_facts(StationRule rule)
+{
+    return rule >= STATION_FAVORITES;
+}
+
+bool station_includes(const Station *station, const LibraryTrack *track, const StationFacts *facts)
 {
     switch (station->rule) {
     case STATION_EVERYTHING:
@@ -29,10 +34,19 @@ bool station_includes(const Station *station, const LibraryTrack *track, uint16_
     case STATION_GENRE:
         return track->genre == station->subject;
     case STATION_DECADE:
-        return decade_of(album_year) == station->subject;
+        return decade_of(facts->year) == station->subject;
     case STATION_ARTIST:
         return track->artist == station->subject;
+    case STATION_FAVORITES:
+        return facts->favorite;
+    case STATION_FORGOTTEN:
+        return facts->forgotten;
+    case STATION_UNPLAYED:
+        return !facts->played;
+    case STATION_LATE_NIGHT:
+        return facts->late;
     case STATION_PLAYLIST:
+    case STATION_RULE_COUNT:
         return false;
     }
     return false;
@@ -113,6 +127,11 @@ static LibrarySection section_of(StationRule rule)
         return LIBRARY_ARTISTS;
     case STATION_EVERYTHING:
     case STATION_DECADE:
+    case STATION_FAVORITES:
+    case STATION_FORGOTTEN:
+    case STATION_UNPLAYED:
+    case STATION_LATE_NIGHT:
+    case STATION_RULE_COUNT:
         break;
     }
     return LIBRARY_STRINGS;
@@ -129,13 +148,25 @@ static bool group_name(const Library *library, LibrarySection section, uint32_t 
     return false;
 }
 
+static const char *const FIXED_NAMES[STATION_RULE_COUNT] = {
+    [STATION_EVERYTHING] = "Everything", [STATION_FAVORITES] = "Favorites",
+    [STATION_FORGOTTEN] = "Forgotten",   [STATION_UNPLAYED] = "Unplayed",
+    [STATION_LATE_NIGHT] = "Late night",
+};
+
 bool station_name(Station *station, const Library *library)
 {
     StringBuilder builder = string_builder_make(station->name, sizeof station->name);
     switch (station->rule) {
     case STATION_EVERYTHING:
-        string_builder_append(&builder, "Everything");
+    case STATION_FAVORITES:
+    case STATION_FORGOTTEN:
+    case STATION_UNPLAYED:
+    case STATION_LATE_NIGHT:
+        string_builder_append(&builder, FIXED_NAMES[station->rule]);
         break;
+    case STATION_RULE_COUNT:
+        return false;
     case STATION_DECADE:
         string_builder_append_unsigned(&builder,
                                        (uint32_t)(STATIONS_FIRST_DECADE + 10 * station->subject));
@@ -256,14 +287,25 @@ static void add_decades(Stations *stations, const Library *library, const Statio
     }
 }
 
-void stations_defaults(Stations *stations, const Library *library, StationTotals *totals)
+void stations_defaults(Stations *stations, const Library *library, StationTotals *totals,
+                       StationExtras extras)
 {
     *stations = (Stations){.count = 0};
     stations_count_music(library, totals);
     add_named(stations, library, STATION_EVERYTHING, 0, totals->everything);
     add_playlists(stations, library);
+    if (extras.favorites) {
+        add_named(stations, library, STATION_FAVORITES, 0, STATIONS_MIN_SECONDS);
+    }
     add_genres(stations, library, totals);
     add_decades(stations, library, totals);
+    if (extras.history) {
+        add_named(stations, library, STATION_FORGOTTEN, 0, STATIONS_MIN_SECONDS);
+        add_named(stations, library, STATION_UNPLAYED, 0, STATIONS_MIN_SECONDS);
+    }
+    if (extras.late_night) {
+        add_named(stations, library, STATION_LATE_NIGHT, 0, STATIONS_MIN_SECONDS);
+    }
 }
 
 int stations_visible(const Stations *stations, int *band)

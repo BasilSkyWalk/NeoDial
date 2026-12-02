@@ -125,6 +125,20 @@ void tuner_describe(const Station *station, char *buffer, uint32_t capacity)
     case STATION_ARTIST:
         string_builder_append(&builder, station->name);
         break;
+    case STATION_FAVORITES:
+        string_builder_append(&builder, "Albums you marked");
+        break;
+    case STATION_FORGOTTEN:
+        string_builder_append(&builder, "Not played in six months");
+        break;
+    case STATION_UNPLAYED:
+        string_builder_append(&builder, "Songs you've never played");
+        break;
+    case STATION_LATE_NIGHT:
+        string_builder_append(&builder, "What you play after ten");
+        break;
+    case STATION_RULE_COUNT:
+        break;
     }
     string_builder_append(&builder, " \xC2\xB7 ");
     string_builder_append_unsigned(&builder, station->seconds / 3600);

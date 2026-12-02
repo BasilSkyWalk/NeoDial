@@ -30,7 +30,7 @@ typedef struct StationMembers {
 } StationMembers;
 
 bool station_file_build(const Library *library, Stations *stations, StationTotals *totals,
-                        StationFileProgress progress);
+                        const StationFactsSource *facts, StationFileProgress progress);
 bool station_file_load(const Library *library, Stations *stations);
 bool station_file_save(const Library *library, const Stations *stations);
 bool station_file_add(const Library *library, Stations *stations, Station station,
