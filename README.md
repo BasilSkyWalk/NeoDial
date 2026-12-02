@@ -9,7 +9,11 @@ FosiOS is an interface on top of the [EchoPod](https://github.com/BasilSkyWalk/e
 
 ## Status
 
-Milestone M0.5: the simulator and the Neo firmware build and show a blank Home in the Paper palette. Next is M1: input, Home's selector dial, palettes, toasts and slides.
+- M1: the input model, the Paper palette, status bar, toasts, the volume overlay, slides, and Home's selector dial with readouts for Playing, Shelf, Playlists and Settings.
+- M2: the Shelf (album spines under a fixed pointer, the A–Z scale on fast spins), album and playlist track lists (song title first, tag order), Playlists, and Now Playing (round cover, a flat placeholder ring until M4, preview of the next and previous songs, seeking that speeds up).
+- Next: M3, Radio.
+
+Fonts: `tools/build_fonts.py` renders FosiOS's Inter sizes from `assets/fonts.json` into `src/fosios/fonts.c`; run it after changing `assets/fonts.json` and commit the result (`--check` compares, on the same machine).
 
 ## Building
 

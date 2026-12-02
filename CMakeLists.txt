@@ -7,6 +7,7 @@ set(ECHO_INTERFACE fosios_app CACHE STRING "The interface the engine's platforms
 option(FOSIOS_BUILD_TESTS "Build the FosiOS host tests" ON)
 
 add_subdirectory(engine)
+add_subdirectory(src/radio)
 add_subdirectory(src/fosios)
 
 if(FOSIOS_BUILD_TESTS AND NOT CMAKE_CROSSCOMPILING)

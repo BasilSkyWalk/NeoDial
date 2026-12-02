@@ -1,0 +1,101 @@
+#include "fosios/chrome.h"
+
+#include "core/string_builder.h"
+#include "fonts/fonts.h"
+#include "fosios/draw.h"
+#include "fosios/fonts.h"
+#include "gfx/text.h"
+#include "hal/display.h"
+
+enum {
+    SCREEN_WIDTH = HAL_DISPLAY_SHORT_SIDE,
+    STATUS_BASELINE = 18,
+    TOAST_TOP = 30,
+    TOAST_HEIGHT = 24,
+    TOAST_PADDING = 14,
+    VOLUME_TOP = 284,
+    HINT_BASELINE = 300
+};
+
+static const char HOLD_FOR_HOME[] = "HOLD OK FOR HOME";
+static const char NOT_BUILT[] = "Not built yet";
+
+static void battery(Canvas *canvas, const Palette *palette, int percent)
+{
+    Color ink = palette->ink;
+    canvas_fill_rect(canvas, (Rect){206, 9, 19, 1}, ink);
+    canvas_fill_rect(canvas, (Rect){206, 17, 19, 1}, ink);
+    canvas_fill_rect(canvas, (Rect){206, 9, 1, 9}, ink);
+    canvas_fill_rect(canvas, (Rect){224, 9, 1, 9}, ink);
+    canvas_fill_rect(canvas, (Rect){225, 12, 2, 3}, ink);
+    int fill = percent < 0 ? 15 : percent * 15 / 100;
+    canvas_fill_rect(canvas, (Rect){208, 11, fill, 5}, ink);
+}
+
+void chrome_status(Canvas *canvas, const Palette *palette, const char *label, int battery_percent)
+{
+    DrawText style = {.font = &FONT_FOSIOS_REGULAR_10, .color = palette->mute, .max_width = 182};
+    draw_text(canvas, style, (Point){12, STATUS_BASELINE}, label);
+    battery(canvas, palette, battery_percent);
+}
+
+void chrome_clock_status(Canvas *canvas, const Palette *palette, const char *clock,
+                         int battery_percent)
+{
+    DrawText style = {.font = &FONT_FOSIOS_REGULAR_10, .color = palette->ink};
+    draw_text(canvas, style, (Point){12, STATUS_BASELINE}, clock);
+    battery(canvas, palette, battery_percent);
+}
+
+void chrome_toast(Canvas *canvas, const Palette *palette, const char *text)
+{
+    int width = text_width(&FONT_FOSIOS_REGULAR_11, text) + 2 * TOAST_PADDING;
+    Rect pill = {(SCREEN_WIDTH - width) / 2, TOAST_TOP, width, TOAST_HEIGHT};
+    draw_pill(canvas, pill, palette->sel_bg);
+    DrawText style = {
+        .font = &FONT_FOSIOS_REGULAR_11, .color = palette->sel_ink, .align = DRAW_CENTER};
+    draw_text(canvas, style, (Point){SCREEN_WIDTH / 2, TOAST_TOP + 16}, text);
+}
+
+void chrome_volume(Canvas *canvas, const Palette *palette, int level, int most)
+{
+    draw_pill(canvas, (Rect){40, VOLUME_TOP, 160, 24}, palette->sel_bg);
+    DrawText style = {.font = &FONT_FOSIOS_REGULAR_10, .color = palette->sel_ink};
+    draw_text(canvas, style, (Point){54, VOLUME_TOP + 16}, "VOL");
+    canvas_fill_rect(canvas, (Rect){84, VOLUME_TOP + 11, 100, 3}, palette->sel_mute);
+    int filled = most > 0 ? level * 100 / most : 0;
+    canvas_fill_rect(canvas, (Rect){84, VOLUME_TOP + 11, filled, 3}, palette->acc);
+}
+
+void chrome_placeholder(Canvas *canvas, const Palette *palette, const char *label,
+                        int battery_percent)
+{
+    canvas_clear(canvas, palette->bg);
+    chrome_status(canvas, palette, label, battery_percent);
+    DrawText title = {.font = &FONT_FOSIOS_MEDIUM_15, .color = palette->ink, .align = DRAW_CENTER};
+    draw_text(canvas, title, (Point){SCREEN_WIDTH / 2, 160}, NOT_BUILT);
+    DrawText hint = {.font = &FONT_FOSIOS_REGULAR_10, .color = palette->mute, .align = DRAW_CENTER};
+    draw_text(canvas, hint, (Point){SCREEN_WIDTH / 2, HINT_BASELINE}, HOLD_FOR_HOME);
+}
+
+void chrome_progress(Canvas *canvas, const Palette *palette, const char *title, const char *detail)
+{
+    canvas_clear(canvas, palette->bg);
+    chrome_status(canvas, palette, "LIBRARY", -1);
+    DrawText heading = {
+        .font = &FONT_FOSIOS_MEDIUM_15, .color = palette->ink, .align = DRAW_CENTER};
+    draw_text(canvas, heading, (Point){SCREEN_WIDTH / 2, 160}, title);
+    DrawText count = {
+        .font = &FONT_FOSIOS_REGULAR_10, .color = palette->mute, .align = DRAW_CENTER};
+    draw_text(canvas, count, (Point){SCREEN_WIDTH / 2, 182}, detail);
+}
+
+void chrome_minutes_seconds(char *text, uint32_t milliseconds)
+{
+    uint32_t seconds = milliseconds / 1000;
+    StringBuilder builder = string_builder_make(text, 12);
+    string_builder_append_unsigned(&builder, seconds / 60);
+    string_builder_append_char(&builder, ':');
+    string_builder_append_char(&builder, (char)('0' + seconds % 60 / 10));
+    string_builder_append_char(&builder, (char)('0' + seconds % 10));
+}
