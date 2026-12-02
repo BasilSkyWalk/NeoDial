@@ -96,6 +96,7 @@ typedef struct FosiosApp {
     TrackList tracks;
     NowPlaying now_playing;
     PlayQueueCursor cursors[NOW_PLAYING_AROUND];
+    StationAhead ahead[NOW_PLAYING_LOOK_AHEAD];
     int around_track;
     char context[CATALOG_TEXT_BYTES + 16];
     char format[24];
@@ -430,15 +431,26 @@ static void leave_radio(void)
     station_player_leave(&app.radio);
 }
 
-static void radio_context(int band_index)
+static void radio_context(void)
 {
+    if (!app.radio.active) {
+        return;
+    }
     StringBuilder context = string_builder_make(app.context, sizeof app.context);
-    string_builder_append(&context, "RADIO \xC2\xB7 ");
-    for (const char *letter = app.stations.list[app.band[band_index]].name; *letter != '\0';
+    for (const char *letter = app.stations.list[app.radio.station].name; *letter != '\0';
          letter++) {
         char value = *letter;
         string_builder_append_char(&context,
                                    value >= 'a' && value <= 'z' ? (char)(value - 32) : value);
+    }
+    string_builder_append(&context, app.radio.live ? " \xC2\xB7 LIVE" : " \xC2\xB7 TIME-SHIFTED");
+}
+
+static void time_shift(void)
+{
+    if (app.radio.active && app.radio.live) {
+        app.radio.live = false;
+        radio_context();
     }
 }
 
@@ -450,7 +462,7 @@ static void tune_in(int band_index)
         show_toast("Can't play this station");
         return;
     }
-    radio_context(band_index);
+    radio_context();
     app.around_track = -1;
 }
 
@@ -838,10 +850,32 @@ static void play_from_tracks(void)
     open_now_playing();
 }
 
+static void play_ahead(void)
+{
+    int ahead = app.now_playing.preview - 1;
+    if (station_player_tune(&app.radio, &app.player, &app.stations, app.radio.station,
+                            app.ahead[ahead].starts)) {
+        app.radio.live = false;
+        radio_context();
+        if (playback().state == PLAYER_PAUSED) {
+            player_toggle_pause(&app.player);
+        }
+    }
+    now_playing_open(&app.now_playing);
+    app.around_track = -1;
+}
+
 static void now_playing_ok(void)
 {
     if (!now_playing_previewing(&app.now_playing)) {
+        if (playback().state == PLAYER_PLAYING) {
+            time_shift();
+        }
         player_toggle_pause(&app.player);
+        return;
+    }
+    if (app.radio.active) {
+        play_ahead();
         return;
     }
     int slot = app.now_playing.preview + NOW_PLAYING_LOOK_BACK;
@@ -856,6 +890,7 @@ static void now_playing_ok(void)
 
 static void start_seeking(int direction)
 {
+    time_shift();
     app.now_playing.seeking = direction;
     app.now_playing.seek_started_ms = app.now_ms;
     app.seek_applied_ms = app.now_ms;
@@ -979,9 +1014,7 @@ static void turn(InputAction action)
         pointer_list_turn(&app.tracks.list, action.direction);
         return;
     case SCREEN_NOW_PLAYING:
-        if (!app.radio.active) {
-            (void)now_playing_turn(&app.now_playing, action.direction, app.now_ms);
-        }
+        (void)now_playing_turn(&app.now_playing, action.direction, app.now_ms);
         return;
     case SCREEN_RADIO:
         tuner_turn(&app.tuner, action.direction, app.now_ms);
@@ -1372,6 +1405,19 @@ static void fill_direction(int direction, int reach)
     }
 }
 
+static void fill_ahead(void)
+{
+    int count = station_player_ahead(&app.radio, library(), &app.stations, app.ahead,
+                                     NOW_PLAYING_LOOK_AHEAD);
+    for (int step = 1; step <= count; step++) {
+        NowPlayingTrack *entry = now_playing_track(&app.now_playing, step);
+        entry->valid = catalog_track(library(), app.ahead[step - 1].track, &entry->track);
+        if (entry->valid) {
+            entry->art = half_art(step + NOW_PLAYING_LOOK_BACK, entry->track.album);
+        }
+    }
+}
+
 static void fill_around(void)
 {
     PlayerStatus status = playback();
@@ -1385,7 +1431,10 @@ static void fill_around(void)
     }
     NowPlayingTrack *now = now_playing_track(&app.now_playing, 0);
     now->valid = current >= 0 && catalog_track(library(), (uint16_t)current, &now->track);
-    if (now->valid) {
+    if (now->valid && app.radio.active) {
+        now->art = full_art(now->track.album);
+        fill_ahead();
+    } else if (now->valid) {
         now->art = full_art(now->track.album);
         fill_direction(1, NOW_PLAYING_LOOK_AHEAD);
         fill_direction(-1, NOW_PLAYING_LOOK_BACK);

@@ -121,6 +121,7 @@ bool station_player_tune(StationPlayer *radio, Player *player, const Stations *s
     }
     player_seek(player, place.offset_ms);
     radio->active = true;
+    radio->live = true;
     radio->playing = place.song.track;
     queue_following(radio, player, stations, place, clock);
     return true;
@@ -154,5 +155,34 @@ void station_player_follow(StationPlayer *radio, Player *player, const Stations 
 void station_player_leave(StationPlayer *radio)
 {
     radio->active = false;
+    radio->live = false;
     radio->has_queued = false;
+}
+
+int station_player_ahead(const StationPlayer *radio, const Library *library,
+                         const Stations *stations, StationAhead *ahead, int most)
+{
+    StationMembers members;
+    if (!radio->active || !radio->has_queued || most <= 0 || radio->station < 0 ||
+        radio->station >= stations->count ||
+        !station_members_open(&members, library, radio->station)) {
+        return 0;
+    }
+    ScheduleWalk walk = radio->cursor.walk;
+    ScheduleSource source = station_members_source(&members);
+    uint32_t id = stations->list[radio->station].id;
+    SchedulePlace place;
+    RadioClock clock = radio->queued_at;
+    int count = 0;
+    ahead[count++] = (StationAhead){.track = radio->queued, .starts = clock};
+    bool found = schedule_at(&walk, source, id, clock.day, clock.ms, &place);
+    while (found && count < most) {
+        clock = radio_clock_after(clock, place.song.duration_ms - place.offset_ms);
+        found = schedule_at(&walk, source, id, clock.day, clock.ms, &place);
+        if (found) {
+            ahead[count++] = (StationAhead){.track = place.song.track, .starts = clock};
+        }
+    }
+    station_members_close(&members);
+    return count;
 }
