@@ -1863,7 +1863,7 @@ ECHO_STARTUP_CODE static void start_engine(void)
     player_init(&app.player, &app.library.library);
     settings_store_restore_playback(&app.settings, &app.player, hal_clock_microseconds());
     player_restore(&app.player);
-    settings_store_apply_hardware(&app.settings.settings);
+    setup_apply_hardware(&app.settings.settings);
     equalizer_store_apply(&app.equalizer);
     cover_cache_open(&app.covers, &app.library.library);
     spoken_store_load(&app.spoken, &app.library.library);

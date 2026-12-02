@@ -59,3 +59,4 @@ SetupResult setup_press(Setup *setup, int index);
 void setup_sleep_text(const SleepTimer *sleep, uint32_t now_ms, char *buffer, uint32_t capacity);
 bool setup_sleep_ended(SleepTimer *sleep, uint32_t now_ms);
 const char *setup_equalizer_name(const EqualizerStore *equalizer);
+void setup_apply_hardware(const Settings *settings);
