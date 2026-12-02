@@ -1052,6 +1052,8 @@ static void follow_rings(void)
 
 static void power_off(void)
 {
+    hal_display_set_power(false);
+    app.lit = false;
     ring_capture_flush(&app.capture, app.now_ms);
     listen_history_close(&app.history, app.now_ms);
     remember();
