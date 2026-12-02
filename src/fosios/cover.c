@@ -1,10 +1,13 @@
 #include "fosios/cover.h"
 
+#include <stddef.h>
+
 #include "fosios/draw.h"
 
 enum {
     FULL_TURN = 36000,
-    HOLE_RADIUS_DIVISOR = 25
+    HOLE_RADIUS_DIVISOR = 25,
+    RING_SHORTEST_PART = 6
 };
 
 static const Color PLACEHOLDER_COLORS[] = {
@@ -67,13 +70,36 @@ void cover_draw(Canvas *canvas, CoverArt art, Point centre, int radius, Color ba
     draw_disc(canvas, centre, 2 * hole, background);
 }
 
+static int loudest_of(const Ring *ring)
+{
+    int loudest = 1;
+    for (int bin = 0; ring != NULL && bin < RING_BINS; bin++) {
+        if (ring_heard(ring, bin) && ring->bins[bin] > loudest) {
+            loudest = ring->bins[bin];
+        }
+    }
+    return loudest;
+}
+
 void cover_ring_draw(Canvas *canvas, Point centre, RingStyle style)
 {
     DrawPolar inner = {centre.x, centre.y, style.inner_radius};
-    DrawPolar outer = {centre.x, centre.y, style.inner_radius + style.length};
+    int loudest = loudest_of(style.ring);
+    int shortest = style.length / RING_SHORTEST_PART;
     for (int bar = 0; bar < style.bars; bar++) {
         int angle = (2 * bar + 1) * FULL_TURN / (2 * style.bars);
         Color color = bar < style.played_bars ? style.played : style.unplayed;
+        int length = style.ring == NULL ? shortest : 0;
+        int bin = bar * RING_BINS / style.bars;
+        if (style.ring != NULL && ring_heard(style.ring, bin)) {
+            length = shortest + (style.length - shortest) * style.ring->bins[bin] / loudest;
+        }
+        if (length == 0) {
+            Point dot = draw_polar_point(inner, angle);
+            canvas_fill_rect(canvas, (Rect){dot.x, dot.y, 1, 1}, style.unplayed);
+            continue;
+        }
+        DrawPolar outer = {centre.x, centre.y, style.inner_radius + length};
         draw_line(canvas, draw_polar_point(inner, angle), draw_polar_point(outer, angle), color);
     }
     if (style.played_bars >= 0) {

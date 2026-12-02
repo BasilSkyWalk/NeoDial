@@ -285,8 +285,9 @@ static void draw_card_ring(Canvas *canvas, const TunerSong *song, uint32_t clari
                      : -1;
     RingStyle ring = {.inner_radius = CARD_RADIUS + 3,
                       .bars = CARD_BARS,
-                      .length = 6,
+                      .length = 10,
                       .played_bars = played,
+                      .ring = &song->ring,
                       .played = draw_fade(palette->bg, palette->ink, alpha),
                       .unplayed = draw_fade(palette->bg, palette->faint, alpha),
                       .playhead = draw_fade(palette->bg, palette->acc, alpha)};

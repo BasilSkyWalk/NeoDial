@@ -15,6 +15,7 @@ FACES = ROOT / "engine" / "assets" / "fonts"
 STYLE = ROOT / ".clang-format"
 SOURCE = ROOT / "src" / "fosios" / "fonts.c"
 HEADER = ROOT / "src" / "fosios" / "include" / "fosios" / "fonts.h"
+RESIDENT_BITMAPS = ("FOSIOS_REGULAR_10",)
 
 
 def fosios_outputs():
@@ -25,8 +26,10 @@ def fosios_outputs():
     header = font_build.formatted(font_build.header_source(names), STYLE)
     source = font_build.formatted(font_build.fonts_source(fonts), STYLE)
     source = source.replace('#include "fonts/fonts.h"', '#include "fosios/fonts.h"')
-    source = source.replace('#include "core/resident.h"\n\n', "")
-    source = source.replace("ECHO_RESIDENT ", "")
+    source = source.replace("ECHO_RESIDENT static const uint8_t", "static const uint8_t")
+    for prefix in RESIDENT_BITMAPS:
+        source = source.replace(f"static const uint8_t {prefix}_BITMAP[]",
+                                f"ECHO_RESIDENT static const uint8_t {prefix}_BITMAP[]")
     return {SOURCE: source, HEADER: header}
 
 
