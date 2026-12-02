@@ -144,6 +144,7 @@ typedef struct FosiosApp {
     bool display_on;
     bool lit;
     bool reduce_motion;
+    int look_hour;
     bool dirty;
     bool rescan_wanted;
     uint32_t scanned_tracks;
@@ -519,9 +520,16 @@ static Setup setup_context(void)
                    .now_ms = app.now_ms};
 }
 
+static int current_hour(void)
+{
+    HalTime time;
+    return hal_time_read(&time) && time.valid ? time.hour : -1;
+}
+
 static void apply_look(void)
 {
-    app.palette = palette_of(app.prefs.palette);
+    app.look_hour = current_hour();
+    app.palette = palette_of(palette_for_hour(app.prefs.palette, app.look_hour));
     app.reduce_motion = app.prefs.reduce_motion;
     app.view.palette = app.palette;
 }
@@ -1744,6 +1752,9 @@ void app_step(void)
     update_screens(motion_ease_fraction(elapsed, app.reduce_motion));
     follow_radio();
     if (app.now_ms - app.info_refreshed_ms > INFO_REFRESH_MS) {
+        if (app.prefs.palette == PALETTE_AUTO && current_hour() != app.look_hour) {
+            apply_look();
+        }
         refresh_view();
         app.dirty = true;
     }

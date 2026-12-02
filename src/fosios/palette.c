@@ -1,6 +1,8 @@
 #include "fosios/palette.h"
 
-static const Palette PALETTES[PALETTE_COUNT] = {
+#include <stdbool.h>
+
+static const Palette PALETTES[PALETTE_AUTO] = {
     [PALETTE_PAPER] =
         {
             .bg = COLOR_RGB(0xEC, 0xE8, 0xDF),
@@ -27,5 +29,14 @@ static const Palette PALETTES[PALETTE_COUNT] = {
 
 const Palette *palette_of(PaletteKind kind)
 {
-    return &PALETTES[kind < PALETTE_COUNT ? kind : PALETTE_PAPER];
+    return &PALETTES[kind == PALETTE_INK ? PALETTE_INK : PALETTE_PAPER];
+}
+
+PaletteKind palette_for_hour(PaletteKind choice, int hour)
+{
+    if (choice != PALETTE_AUTO) {
+        return choice;
+    }
+    bool night = hour >= PALETTE_NIGHT_FROM || (hour >= 0 && hour < PALETTE_NIGHT_UNTIL);
+    return night ? PALETTE_INK : PALETTE_PAPER;
 }

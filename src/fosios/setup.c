@@ -117,7 +117,9 @@ static void value_text(const Setup *setup, int index, StringBuilder *builder)
         string_builder_append(builder, setup->prefs->reduce_motion ? "On" : "Off");
         return;
     case SETUP_PALETTE:
-        string_builder_append(builder, setup->prefs->palette == PALETTE_INK ? "Ink" : "Paper");
+        string_builder_append(builder, setup->prefs->palette == PALETTE_INK     ? "Ink"
+                                       : setup->prefs->palette == PALETTE_PAPER ? "Paper"
+                                                                                : "Auto");
         return;
     case SETUP_RESCAN:
         return;
@@ -213,7 +215,7 @@ SetupResult setup_press(Setup *setup, int index)
         (void)prefs_save(setup->prefs);
         return SETUP_LOOK_CHANGED;
     case SETUP_PALETTE:
-        setup->prefs->palette = setup->prefs->palette == PALETTE_INK ? PALETTE_PAPER : PALETTE_INK;
+        setup->prefs->palette = (PaletteKind)((setup->prefs->palette + 1) % PALETTE_COUNT);
         (void)prefs_save(setup->prefs);
         return SETUP_LOOK_CHANGED;
     case SETUP_RESCAN:

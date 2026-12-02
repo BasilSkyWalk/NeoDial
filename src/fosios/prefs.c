@@ -32,7 +32,7 @@ static uint32_t le32(const uint8_t *bytes)
 
 Prefs prefs_defaults(void)
 {
-    return (Prefs){.palette = PALETTE_PAPER,
+    return (Prefs){.palette = PALETTE_AUTO,
                    .wheel_clicks = true,
                    .reduce_motion = false,
                    .station_id = PREFS_NO_STATION,

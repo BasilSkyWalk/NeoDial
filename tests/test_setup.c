@@ -46,7 +46,7 @@ static void the_defaults_have_clicks_on_and_no_station(void)
 {
     Prefs prefs = prefs_defaults();
     CHECK(prefs.wheel_clicks);
-    CHECK_EQUAL(PALETTE_PAPER, prefs.palette);
+    CHECK_EQUAL(PALETTE_AUTO, prefs.palette);
     CHECK_EQUAL(PREFS_NO_STATION, prefs.station_id);
 }
 
@@ -105,8 +105,13 @@ static void toggles_flip_the_preferences(void)
     Setup setup = {.prefs = &prefs, .stations = &stations, .sleep = &sleep, .now_ms = 100};
     CHECK_EQUAL(SETUP_CHANGED, setup_press(&setup, SETUP_CLICKS));
     CHECK(!prefs.wheel_clicks);
+    CHECK_EQUAL(PALETTE_AUTO, prefs.palette);
+    CHECK_EQUAL(SETUP_LOOK_CHANGED, setup_press(&setup, SETUP_PALETTE));
+    CHECK_EQUAL(PALETTE_PAPER, prefs.palette);
     CHECK_EQUAL(SETUP_LOOK_CHANGED, setup_press(&setup, SETUP_PALETTE));
     CHECK_EQUAL(PALETTE_INK, prefs.palette);
+    CHECK_EQUAL(SETUP_LOOK_CHANGED, setup_press(&setup, SETUP_PALETTE));
+    CHECK_EQUAL(PALETTE_AUTO, prefs.palette);
     CHECK_EQUAL(SETUP_CHANGED, setup_press(&setup, SETUP_SLEEP));
     CHECK_EQUAL(1, sleep.choice);
     CHECK_EQUAL(100 + 15 * SETUP_MINUTE_MS, sleep.ends_ms);
