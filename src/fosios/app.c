@@ -1985,10 +1985,23 @@ int app_screen_depth(void)
     return app.depth;
 }
 
+typedef struct Notice {
+    const char *title;
+    const char *message;
+} Notice;
+
+static void draw_notice(void *context, Canvas *canvas)
+{
+    const Notice *notice = context;
+    const Palette *palette = app.palette != NULL ? app.palette : palette_of(PALETTE_PAPER);
+    chrome_notice(canvas, palette, notice->title, notice->message);
+}
+
 void app_show_notice(const char *title, const char *message)
 {
-    (void)title;
-    show_toast(message);
+    Notice notice = {.title = title != NULL ? title : "",
+                     .message = message != NULL ? message : ""};
+    render_with((FrameDrawer){.draw = draw_notice, .context = &notice});
     app.dirty = true;
 }
 
@@ -1996,6 +2009,9 @@ void app_wake(void)
 {
     app.last_activity_ms = hal_clock_milliseconds();
     app.dirty = true;
+    if (!app.display_on) {
+        set_display(true);
+    }
 }
 
 void app_release_audio(void)

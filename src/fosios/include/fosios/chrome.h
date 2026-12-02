@@ -19,4 +19,5 @@ void chrome_volume(Canvas *canvas, const Palette *palette, int level, int most);
 void chrome_placeholder(Canvas *canvas, const Palette *palette, const char *label,
                         int battery_percent);
 void chrome_progress(Canvas *canvas, const Palette *palette, const char *title, const char *detail);
+void chrome_notice(Canvas *canvas, const Palette *palette, const char *title, const char *message);
 void chrome_minutes_seconds(char *text, uint32_t milliseconds);
