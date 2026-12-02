@@ -37,6 +37,8 @@ cmake --build --preset neo
 
 This writes `build/neo/DP3_V200.IMG`, `neo_slot.bin` for writing over Rockusb, and `build/neo/sd-card/.echo/neo_image.bin`, which must be copied to `/.echo/` on the SD card: the Neo reads its start-up code, fonts and decoders from it. See `engine/docs/neo-hardware.md`.
 
+Code rules, the engine-first rule and commit style are in `docs/CONTRIBUTING.md`.
+
 ## Layout
 
 ```

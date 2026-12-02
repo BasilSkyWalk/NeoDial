@@ -62,9 +62,9 @@ static void draw_home(void *context, Canvas *canvas)
     canvas_clear(canvas, app.palette->bg);
     Rect whole = {0, 0, SCREEN_WIDTH, SCREEN_HEIGHT};
     TextStyle title = {.font = &FONT_INTER_SEMIBOLD_16, .color = app.palette->ink};
-    label_draw(canvas, title,
-               (Label){.area = label_centered_area(title.font, whole, HOME_TITLE),
-                       .text = HOME_TITLE});
+    label_draw(
+        canvas, title,
+        (Label){.area = label_centered_area(title.font, whole, HOME_TITLE), .text = HOME_TITLE});
     canvas_fill_rect(canvas, (Rect){0, STATUS_HEIGHT - 1, SCREEN_WIDTH, 1}, app.palette->faint);
 }
 
