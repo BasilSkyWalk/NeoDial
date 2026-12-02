@@ -272,14 +272,169 @@ static void a_station_plays_from_its_own_songs(void)
     station_members_close(&members);
 }
 
+static void ids_come_from_the_name(void)
+{
+    CHECK_EQUAL(station_id(STATION_GENRE, "Jazz"), station_id(STATION_GENRE, "Jazz"));
+    CHECK(station_id(STATION_GENRE, "Jazz") != station_id(STATION_ARTIST, "Jazz"));
+    CHECK(station_id(STATION_GENRE, "Jazz") != station_id(STATION_GENRE, "Rock"));
+}
+
+static void moving_shifts_the_others(void)
+{
+    Stations band = {.count = 4};
+    for (int index = 0; index < 4; index++) {
+        band.list[index].subject = (uint16_t)index;
+    }
+    CHECK(stations_move(&band, 0, 2));
+    CHECK_EQUAL(1, band.list[0].subject);
+    CHECK_EQUAL(2, band.list[1].subject);
+    CHECK_EQUAL(0, band.list[2].subject);
+    CHECK(stations_move(&band, 3, 0));
+    CHECK_EQUAL(3, band.list[0].subject);
+    CHECK(!stations_move(&band, 0, 4));
+    CHECK(stations_remove(&band, 0));
+    CHECK_EQUAL(3, band.count);
+    CHECK_EQUAL(1, band.list[0].subject);
+}
+
+static uint16_t artist_named(const char *name)
+{
+    uint32_t count = library_count(&library, LIBRARY_ARTISTS);
+    for (uint32_t index = 0; index < count; index++) {
+        LibraryGroup group;
+        char text[32];
+        if (library_read_group(&library, LIBRARY_ARTISTS, index, &group) &&
+            library_read_string(&library, group.name, text, sizeof text) &&
+            strcmp(text, name) == 0) {
+            return (uint16_t)index;
+        }
+    }
+    return LIBRARY_NONE;
+}
+
+static void edits_survive_a_rebuild(void)
+{
+    build_library();
+    memory_files_reset();
+    CHECK(station_file_build(&library, &stations, &totals, NULL));
+    int count = stations.count;
+    stations.list[index_of("Jazz")].hidden = true;
+    CHECK(stations_move(&stations, index_of("1950s"), 0));
+    CHECK(station_file_save(&library, &stations));
+    Stations before = stations;
+    CHECK(station_file_build(&library, &stations, &totals, NULL));
+    CHECK_EQUAL(count, stations.count);
+    for (int index = 0; index < count; index++) {
+        CHECK(strcmp(before.list[index].name, stations.list[index].name) == 0);
+        CHECK_EQUAL(before.list[index].hidden, stations.list[index].hidden);
+        CHECK_EQUAL(before.list[index].id, stations.list[index].id);
+    }
+    CHECK(strcmp(stations.list[0].name, "1950s") == 0);
+    CHECK(named("Jazz")->hidden);
+}
+
+static void an_added_station_plays_its_artist(void)
+{
+    build_library();
+    memory_files_reset();
+    CHECK(station_file_build(&library, &stations, &totals, NULL));
+    int count = stations.count;
+    Station singer = {.rule = STATION_ARTIST,
+                      .subject = artist_named("Quiet Singer"),
+                      .mine = true,
+                      .added = true};
+    CHECK(station_name(&singer, &library));
+    CHECK(station_file_add(&library, &stations, singer, NULL));
+    CHECK_EQUAL(count + 1, stations.count);
+    CHECK_EQUAL((uint32_t)FOLK_TRACKS * 240, stations.list[count].seconds);
+    StationMembers members;
+    CHECK(station_members_open(&members, &library, count));
+    CHECK_EQUAL(FOLK_TRACKS, members.count);
+    CHECK(member_artist_is(&members, FOLK_TRACKS - 1, "Quiet Singer"));
+    station_members_close(&members);
+    CHECK(station_members_open(&members, &library, index_of("Jazz")));
+    CHECK(member_artist_is(&members, 0, "Blue Quartet"));
+    station_members_close(&members);
+    Stations loaded;
+    CHECK(station_file_load(&library, &loaded));
+    CHECK_EQUAL(count + 1, loaded.count);
+    CHECK(loaded.list[count].added);
+    CHECK(station_file_build(&library, &stations, &totals, NULL));
+    CHECK(named("Quiet Singer") != NULL && named("Quiet Singer")->added);
+}
+
+static void a_removed_station_frees_its_room(void)
+{
+    build_library();
+    memory_files_reset();
+    CHECK(station_file_build(&library, &stations, &totals, NULL));
+    Station singer = {
+        .rule = STATION_ARTIST, .subject = artist_named("Quiet Singer"), .added = true};
+    CHECK(station_name(&singer, &library));
+    CHECK(station_file_add(&library, &stations, singer, NULL));
+    uint32_t room = stations.list[stations.count - 1].first;
+    CHECK(stations_remove(&stations, index_of("Quiet Singer")));
+    CHECK(station_file_save(&library, &stations));
+    Station band = {.rule = STATION_ARTIST, .subject = artist_named("Loud Band"), .added = true};
+    CHECK(station_name(&band, &library));
+    CHECK(station_file_add(&library, &stations, band, NULL));
+    CHECK_EQUAL(room, stations.list[stations.count - 1].first);
+    StationMembers members;
+    CHECK(station_members_open(&members, &library, index_of("Loud Band")));
+    CHECK_EQUAL(ROCK_TRACKS, members.count);
+    CHECK(member_artist_is(&members, 0, "Loud Band"));
+    station_members_close(&members);
+}
+
+static void a_lost_station_is_dropped_on_rebuild(void)
+{
+    build_library();
+    Stations defaults;
+    stations_defaults(&defaults, &library, &totals);
+    Stations saved = {.count = 2};
+    saved.list[0] = (Station){.rule = STATION_PLAYLIST, .name = "Gone"};
+    saved.list[1] = (Station){.rule = STATION_GENRE, .name = "Rock", .hidden = true};
+    stations_merge(&saved, &defaults, &library);
+    CHECK_EQUAL(defaults.count, saved.count);
+    CHECK(strcmp(saved.list[0].name, "Rock") == 0);
+    CHECK(saved.list[0].hidden);
+    CHECK(!saved.list[1].hidden);
+}
+
+static void a_damaged_lineup_is_refused(void)
+{
+    static uint8_t bytes[STATION_LINEUP_BYTES];
+    Stations back;
+    build_library();
+    stations_defaults(&stations, &library, &totals);
+    station_lineup_encode(&stations, bytes);
+    CHECK(station_lineup_decode(bytes, &back));
+    CHECK_EQUAL(stations.count, back.count);
+    CHECK(strcmp(stations.list[1].name, back.list[1].name) == 0);
+    bytes[20] ^= 1;
+    CHECK(!station_lineup_decode(bytes, &back));
+    CHECK_EQUAL(0, back.count);
+}
+
 int main(void)
 {
     static const CheckCase cases[] = {
-        the_defaults_follow_the_music,      stations_under_an_hour_are_left_out,
-        the_busier_decade_comes_first,      top_picks_the_largest_in_order,
-        only_ten_stations_show_on_the_band, the_file_holds_each_stations_songs,
-        the_station_list_loads_back,        a_file_for_another_library_is_ignored,
+        the_defaults_follow_the_music,
+        stations_under_an_hour_are_left_out,
+        the_busier_decade_comes_first,
+        top_picks_the_largest_in_order,
+        only_ten_stations_show_on_the_band,
+        the_file_holds_each_stations_songs,
+        the_station_list_loads_back,
+        a_file_for_another_library_is_ignored,
         a_station_plays_from_its_own_songs,
+        ids_come_from_the_name,
+        moving_shifts_the_others,
+        edits_survive_a_rebuild,
+        an_added_station_plays_its_artist,
+        a_removed_station_frees_its_room,
+        a_lost_station_is_dropped_on_rebuild,
+        a_damaged_lineup_is_refused,
     };
     int result = check_run(cases, (int)(sizeof cases / sizeof cases[0]));
     memory_files_reset();
