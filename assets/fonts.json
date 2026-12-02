@@ -5,8 +5,12 @@
       126
     ],
     [
-      160,
-      383
+      183,
+      183
+    ],
+    [
+      215,
+      215
     ],
     [
       8211,
@@ -36,28 +40,38 @@
   "fonts": [
     {
       "name": "fosios_regular_10",
-      "file": "../engine/assets/fonts/inter/Inter-Regular.ttf",
-      "size": 10
+      "file": "inter/Inter-Regular.ttf",
+      "size": 10,
+      "pack_faces": [
+        "inter_regular_12_latin1",
+        "cjk_12"
+      ]
     },
     {
       "name": "fosios_regular_11",
-      "file": "../engine/assets/fonts/inter/Inter-Regular.ttf",
-      "size": 11
+      "file": "inter/Inter-Regular.ttf",
+      "size": 11,
+      "pack_faces": [
+        "inter_regular_12_latin1",
+        "cjk_12"
+      ]
     },
     {
       "name": "fosios_medium_15",
-      "file": "../engine/assets/fonts/inter/Inter-SemiBold.ttf",
-      "size": 15
+      "file": "inter/Inter-SemiBold.ttf",
+      "size": 15,
+      "pack_faces": [
+        "inter_semibold_16_latin1",
+        "cjk_16"
+      ]
     },
     {
       "name": "fosios_medium_24",
-      "file": "../engine/assets/fonts/inter/Inter-SemiBold.ttf",
+      "file": "inter/Inter-SemiBold.ttf",
       "size": 24,
-      "ranges": [
-        [
-          32,
-          126
-        ]
+      "pack_faces": [
+        "inter_semibold_16_latin1",
+        "cjk_16"
       ]
     }
   ]

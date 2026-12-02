@@ -11,6 +11,7 @@ sys.path.insert(0, str(ROOT / "engine" / "tools"))
 font_build = __import__("font_build")
 
 CONFIG = ROOT / "assets" / "fonts.json"
+FACES = ROOT / "engine" / "assets" / "fonts"
 STYLE = ROOT / ".clang-format"
 SOURCE = ROOT / "src" / "fosios" / "fonts.c"
 HEADER = ROOT / "src" / "fosios" / "include" / "fosios" / "fonts.h"
@@ -18,8 +19,7 @@ HEADER = ROOT / "src" / "fosios" / "include" / "fosios" / "fonts.h"
 
 def fosios_outputs():
     config = json.loads(CONFIG.read_text(encoding="utf-8"))
-    fonts = [font_build.build_font(spec, spec.get("ranges", config["character_ranges"]),
-                                   CONFIG.parent)
+    fonts = [font_build.build_font(spec, config["character_ranges"], FACES)
              for spec in config["fonts"]]
     names = [font.name for font in fonts]
     header = font_build.formatted(font_build.header_source(names), STYLE)
