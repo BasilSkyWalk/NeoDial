@@ -24,7 +24,9 @@
 #include "fosios/palette.h"
 #include "fosios/playlists.h"
 #include "fosios/shelf.h"
+#include "fosios/station_player.h"
 #include "fosios/tracklist.h"
+#include "fosios/tuner.h"
 #include "gfx/strip_renderer.h"
 #include "hal/audio.h"
 #include "hal/clock.h"
@@ -33,6 +35,8 @@
 #include "hal/power.h"
 #include "hal/system.h"
 #include "hal/time.h"
+#include "radio/band.h"
+#include "radio/station_file.h"
 
 enum {
     SCREEN_WIDTH = HAL_DISPLAY_SHORT_SIDE,
@@ -42,6 +46,7 @@ enum {
     STACK_DEPTH = 5,
     HOME_PLAYING_SLOT = 8,
     HOME_SHELF_SLOT = 9,
+    RADIO_SLOT = 10,
     SEEK_APPLY_MS = 200,
     NO_ALBUM = -1
 };
@@ -52,6 +57,7 @@ typedef enum ScreenKind {
     SCREEN_PLAYLISTS,
     SCREEN_TRACKS,
     SCREEN_NOW_PLAYING,
+    SCREEN_RADIO,
     SCREEN_SOURCE
 } ScreenKind;
 
@@ -88,6 +94,16 @@ typedef struct FosiosApp {
     uint16_t color_scratch[ALBUM_COLORS_SCRATCH_PIXELS];
     uint32_t colors_done;
     uint32_t colors_total;
+    Stations stations;
+    int band[STATIONS_MOST];
+    int band_count;
+    Tuner tuner;
+    TunerSong song;
+    uint32_t song_started_ms;
+    StationCursor preview;
+    StationPlayer radio;
+    uint32_t stations_done;
+    uint32_t stations_total;
     Slide slide;
     Toast toast;
     uint32_t volume_until_ms;
@@ -342,6 +358,7 @@ static ScreenKind screen_of(HomeSource source)
     case HOME_PLAYING:
         return SCREEN_NOW_PLAYING;
     case HOME_RADIO:
+        return SCREEN_RADIO;
     case HOME_BOOKS:
     case HOME_PODCASTS:
     case HOME_SETTINGS:
@@ -349,6 +366,101 @@ static ScreenKind screen_of(HomeSource source)
         return SCREEN_SOURCE;
     }
     return SCREEN_SOURCE;
+}
+
+static int band_index_of(int station)
+{
+    for (int index = 0; index < app.band_count; index++) {
+        if (app.band[index] == station) {
+            return index;
+        }
+    }
+    return TUNER_NO_STATION;
+}
+
+static int band_target(void)
+{
+    return app.band_count > 0 ? band_nearest(app.tuner.target, app.band_count).station
+                              : TUNER_NO_STATION;
+}
+
+static void open_radio(void)
+{
+    app.tuner.shown = app.tuner.target;
+    app.tuner.resting = TUNER_NO_STATION;
+    app.tuner.locked = app.radio.active ? band_index_of(app.radio.station) : TUNER_NO_STATION;
+    push(SCREEN_RADIO);
+}
+
+static void leave_radio(void)
+{
+    if (app.radio.active) {
+        up_next_clear(&app.player.up_next);
+    }
+    station_player_leave(&app.radio);
+}
+
+static void radio_context(int band_index)
+{
+    StringBuilder context = string_builder_make(app.context, sizeof app.context);
+    string_builder_append(&context, "RADIO \xC2\xB7 ");
+    for (const char *letter = app.stations.list[app.band[band_index]].name; *letter != '\0';
+         letter++) {
+        char value = *letter;
+        string_builder_append_char(&context,
+                                   value >= 'a' && value <= 'z' ? (char)(value - 32) : value);
+    }
+}
+
+static void tune_in(int band_index)
+{
+    app.tuner.locked = band_index;
+    if (!station_player_tune(&app.radio, &app.player, &app.stations, app.band[band_index],
+                             radio_clock_now(app.now_ms))) {
+        show_toast("Can't play this station");
+        return;
+    }
+    radio_context(band_index);
+    app.around_track = -1;
+}
+
+static void radio_ok(void)
+{
+    if (tuner_snap(&app.tuner, app.now_ms)) {
+        return;
+    }
+    int station = band_target();
+    if (station == TUNER_NO_STATION) {
+        return;
+    }
+    if (app.tuner.locked != station || !app.radio.active) {
+        tune_in(station);
+    }
+    if (app.radio.active) {
+        if (playback().state == PLAYER_PAUSED) {
+            player_toggle_pause(&app.player);
+        }
+        open_now_playing();
+    }
+}
+
+static void follow_radio(void)
+{
+    if (app.display_on && top() == SCREEN_RADIO) {
+        if (app.tuner.locked != TUNER_NO_STATION &&
+            tuner_target_clarity(&app.tuner) < TUNER_STATIC) {
+            app.tuner.locked = TUNER_NO_STATION;
+            if (app.radio.active && playback().state == PLAYER_PLAYING) {
+                player_toggle_pause(&app.player);
+            }
+        }
+        int ready = tuner_ready(&app.tuner, app.now_ms);
+        if (ready != TUNER_NO_STATION) {
+            tune_in(ready);
+            app.dirty = true;
+        }
+    }
+    station_player_follow(&app.radio, &app.player, &app.stations);
 }
 
 static void open_source(HomeSource source)
@@ -363,6 +475,9 @@ static void open_source(HomeSource source)
         shelf_open(&app.shelf, library(), &app.colors, app.shelf_position);
     } else if (screen == SCREEN_PLAYLISTS) {
         playlists_open(&app.playlists, library(), &app.colors, 0);
+    } else if (screen == SCREEN_RADIO) {
+        open_radio();
+        return;
     } else if (screen == SCREEN_NOW_PLAYING) {
         if (playback().state == PLAYER_PAUSED) {
             player_toggle_pause(&app.player);
@@ -411,6 +526,7 @@ static void play_from_tracks(void)
                              .seed = app.now_ms,
                              .in_order = true,
                              .shuffled = false};
+    leave_radio();
     if (app.tracks.list.count == 0 || !player_play_from(&app.player, start)) {
         show_toast("Can't play this");
         return;
@@ -553,7 +669,12 @@ static void turn(InputAction action)
         pointer_list_turn(&app.tracks.list, action.direction);
         return;
     case SCREEN_NOW_PLAYING:
-        (void)now_playing_turn(&app.now_playing, action.direction, app.now_ms);
+        if (!app.radio.active) {
+            (void)now_playing_turn(&app.now_playing, action.direction, app.now_ms);
+        }
+        return;
+    case SCREEN_RADIO:
+        tuner_turn(&app.tuner, action.direction, app.now_ms);
         return;
     case SCREEN_SOURCE:
         return;
@@ -577,6 +698,9 @@ static void press_ok(void)
         return;
     case SCREEN_NOW_PLAYING:
         now_playing_ok();
+        return;
+    case SCREEN_RADIO:
+        radio_ok();
         return;
     case SCREEN_SOURCE:
         return;
@@ -693,6 +817,14 @@ static void draw_screen(Canvas *canvas, ScreenKind screen)
     case SCREEN_NOW_PLAYING:
         now_playing_draw(canvas, &app.now_playing, now_playing_look());
         return;
+    case SCREEN_RADIO:
+        tuner_draw(canvas, &app.tuner,
+                   (TunerLook){.palette = app.palette,
+                               .battery_percent = app.view.battery_percent,
+                               .now_ms = app.now_ms,
+                               .band = {&app.stations, app.band, app.band_count},
+                               .song = &app.song});
+        return;
     case SCREEN_SOURCE:
         draw_placeholder(canvas);
         return;
@@ -767,6 +899,8 @@ static bool animating(void)
     return app.slide.active || app.home.position != rest || app.home.nudge != 0 || lists_moving ||
            shelf_animating(&app.shelf, app.now_ms) ||
            now_playing_animating(&app.now_playing, app.now_ms) ||
+           (top() == SCREEN_RADIO &&
+            (tuner_animating(&app.tuner) || tuner_clarity(&app.tuner) < BAND_ONE)) ||
            app.home.selected != app.home.readout ||
            home_readout_alpha(&app.home, app.now_ms) < 255 ||
            app.now_ms < app.volume_until_ms + 50 || app.now_ms < app.toast.until_ms + 50;
@@ -838,8 +972,57 @@ static void fill_around(void)
     }
 }
 
+static void refresh_song(int band_index)
+{
+    TunerSong *song = &app.song;
+    if (band_index < 0 || band_index >= app.band_count) {
+        song->valid = false;
+        return;
+    }
+    if (song->valid && song->station == band_index) {
+        song->offset_ms = app.now_ms - app.song_started_ms;
+        if (song->offset_ms < song->duration_ms) {
+            song->art = half_art(RADIO_SLOT, song->art_album);
+            return;
+        }
+    }
+    SchedulePlace place;
+    CatalogTrack track;
+    song->station = band_index;
+    song->valid = station_cursor_at(&app.preview, library(), &app.stations, app.band[band_index],
+                                    radio_clock_now(app.now_ms), &place) &&
+                  catalog_track(library(), place.song.track, &track);
+    if (!song->valid) {
+        return;
+    }
+    StringBuilder title = string_builder_make(song->title, sizeof song->title);
+    string_builder_append(&title, track.title);
+    StringBuilder artist = string_builder_make(song->artist, sizeof song->artist);
+    string_builder_append(&artist, track.artist);
+    song->offset_ms = place.offset_ms;
+    song->duration_ms = place.song.duration_ms;
+    song->art_album = track.album;
+    song->art = half_art(RADIO_SLOT, track.album);
+    app.song_started_ms = app.now_ms - place.offset_ms;
+}
+
+static void prepare_radio_readout(void)
+{
+    HomeRadio *radio = &app.view.radio;
+    int station = band_target();
+    radio->band = (TunerBand){&app.stations, app.band, app.band_count};
+    radio->position = app.tuner.target;
+    radio->on_air = tuner_target_clarity(&app.tuner) == BAND_ONE;
+    refresh_song(station);
+    catalog_join(radio->song, sizeof radio->song, app.song.valid ? app.song.title : "",
+                 app.song.valid ? app.song.artist : "");
+}
+
 static void prepare_home(void)
 {
+    if (app.home.readout == HOME_RADIO) {
+        prepare_radio_readout();
+    }
     PlayerStatus status = playback();
     CatalogTrack track;
     if (status.has_track && catalog_track(library(), status.track, &track)) {
@@ -873,6 +1056,9 @@ static void prepare_screen(ScreenKind screen)
     case SCREEN_HOME:
         prepare_home();
         return;
+    case SCREEN_RADIO:
+        refresh_song(tuner_nearest(&app.tuner));
+        return;
     case SCREEN_SOURCE:
         return;
     }
@@ -885,6 +1071,7 @@ static void update_screens(uint32_t fraction)
     pointer_list_update(&app.playlists.list, fraction);
     pointer_list_update(&app.tracks.list, fraction);
     now_playing_update(&app.now_playing, app.now_ms, fraction);
+    tuner_update(&app.tuner, app.now_ms, fraction);
 }
 
 static void follow_screen_timeout(void)
@@ -952,6 +1139,40 @@ static void ensure_colors(void)
     }
 }
 
+static void draw_building_stations(void *context, Canvas *canvas)
+{
+    (void)context;
+    char count[32];
+    StringBuilder builder = string_builder_make(count, sizeof count);
+    string_builder_append_unsigned(&builder, app.stations_done);
+    string_builder_append(&builder, " OF ");
+    string_builder_append_unsigned(&builder, app.stations_total);
+    string_builder_append(&builder, " SONGS");
+    chrome_progress(canvas, app.palette, "Tuning the radio", count);
+}
+
+static void show_station_progress(uint32_t done, uint32_t total)
+{
+    app.stations_done = done;
+    app.stations_total = total;
+    render_with((FrameDrawer){.draw = draw_building_stations, .context = NULL});
+    hal_system_keep_alive();
+}
+
+static void ensure_stations(void)
+{
+    static StationTotals totals;
+    if (!station_file_load(library(), &app.stations) &&
+        library_count(library(), LIBRARY_TRACKS) > 0) {
+        (void)station_file_build(library(), &app.stations, &totals, show_station_progress);
+    }
+    app.band_count = stations_visible(&app.stations, app.band);
+    tuner_open(&app.tuner, app.band_count, 0);
+    station_player_init(&app.radio);
+    app.preview = (StationCursor){.station = -1};
+    app.song.valid = false;
+}
+
 static void rescan_library(void)
 {
     player_release_output(&app.player);
@@ -998,6 +1219,7 @@ ECHO_STARTUP_CODE static void start_up(void)
     home_init(&app.home, home_sources(has_track(), playlists_count(library()) > 0, false, false),
               home_wake_source(has_track()), now_ms);
     ensure_colors();
+    ensure_stations();
     refresh_playlists();
     refresh_strip();
     refresh_view();
@@ -1025,6 +1247,7 @@ void app_step(void)
     read_input();
     follow_seek(elapsed);
     update_screens(motion_ease_fraction(elapsed, app.reduce_motion));
+    follow_radio();
     if (app.now_ms - app.info_refreshed_ms > INFO_REFRESH_MS) {
         refresh_view();
         app.dirty = true;

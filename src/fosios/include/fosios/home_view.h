@@ -7,6 +7,7 @@
 #include "fosios/home.h"
 #include "fosios/palette.h"
 #include "fosios/playlists.h"
+#include "fosios/tuner.h"
 #include "gfx/canvas.h"
 
 enum {
@@ -39,6 +40,13 @@ typedef struct HomePlaylists {
     PlaylistRow rows[HOME_PLAYLIST_ROWS];
 } HomePlaylists;
 
+typedef struct HomeRadio {
+    TunerBand band;
+    int32_t position;
+    bool on_air;
+    char song[HOME_TEXT_BYTES];
+} HomeRadio;
+
 typedef struct HomeSettings {
     const char *bluetooth;
     const char *equalizer;
@@ -53,6 +61,7 @@ typedef struct HomeView {
     HomePlaying playing;
     HomeShelf shelf;
     HomePlaylists playlists;
+    HomeRadio radio;
     HomeSettings settings;
 } HomeView;
 
