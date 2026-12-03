@@ -26,10 +26,10 @@
 #include "fosios/home.h"
 #include "fosios/home_view.h"
 #include "fosios/input.h"
+#include "fosios/library_menu.h"
 #include "fosios/motion.h"
 #include "fosios/now_playing.h"
 #include "fosios/palette.h"
-#include "fosios/playlists.h"
 #include "fosios/prefs.h"
 #include "fosios/row_list.h"
 #include "fosios/setup.h"
@@ -51,7 +51,6 @@
 #include "hal/time.h"
 #include "radio/band.h"
 #include "radio/station_file.h"
-#include "rings/ring.h"
 
 enum {
     SCREEN_WIDTH = HAL_DISPLAY_SHORT_SIDE,
@@ -67,7 +66,9 @@ enum {
     SCREEN_ON_CLOCK_MHZ = 200,
     IDLE_CLOCK_MHZ = 96,
     INFO_REFRESH_MS = 500,
-    STACK_DEPTH = 5,
+    STACK_DEPTH = 14,
+    LIBRARY_FAST_STEPS = 4,
+    LIBRARY_LETTER_MS = 700,
     HOME_PLAYING_SLOT = 8,
     HOME_SHELF_SLOT = 9,
     RADIO_SLOT = 10,
@@ -80,7 +81,8 @@ enum {
 typedef enum ScreenKind {
     SCREEN_HOME,
     SCREEN_SHELF,
-    SCREEN_PLAYLISTS,
+    SCREEN_LIBRARY_EVEN,
+    SCREEN_LIBRARY_ODD,
     SCREEN_TRACKS,
     SCREEN_NOW_PLAYING,
     SCREEN_RADIO,
@@ -111,7 +113,11 @@ typedef struct FosiosApp {
     HomeSource opened;
     Shelf shelf;
     int shelf_position;
-    Playlists playlists;
+    LibraryMenu library_menu;
+    RowList library_rows[2];
+    int library_shown[2];
+    char library_letter;
+    uint32_t library_letter_until_ms;
     TrackList tracks;
     NowPlaying now_playing;
     PlayQueueCursor cursors[NOW_PLAYING_AROUND];
@@ -173,8 +179,6 @@ typedef struct FosiosApp {
     SettingsStore settings;
     ClockStore clock;
     ListenHistory history;
-    RingCapture capture;
-    int ring_track;
     uint32_t static_level;
     EqualizerStore equalizer;
     LibraryStore library;
@@ -257,9 +261,7 @@ static void show_toast(const char *text)
 
 static void refresh_sources(void)
 {
-    bool playlists = playlists_count(library()) > 0;
-    home_set_sources(&app.home,
-                     home_sources(has_track(), playlists, app.books_present, app.podcasts_present));
+    home_set_sources(&app.home, home_sources(has_track(), app.books_present, app.podcasts_present));
 }
 
 static const char *codec_name(HalAudioCodec codec)
@@ -338,15 +340,9 @@ static void refresh_strip(void)
     }
 }
 
-static void refresh_playlists(void)
+static void refresh_library_totals(void)
 {
-    HomePlaylists *playlists = &app.view.playlists;
-    playlists->count = playlists_count(library());
-    for (uint32_t index = 0; index < HOME_PLAYLIST_ROWS; index++) {
-        playlists->rows[index].valid =
-            index < playlists->count &&
-            playlists_read_row(library(), &app.colors, index, &playlists->rows[index]);
-    }
+    app.view.library = library_menu_totals(library());
 }
 
 static void refresh_clock_and_battery(void)
@@ -409,8 +405,8 @@ static void open_now_playing(void)
 static ScreenKind screen_of(HomeSource source)
 {
     switch (source) {
-    case HOME_PLAYLISTS:
-        return SCREEN_PLAYLISTS;
+    case HOME_LIBRARY:
+        return SCREEN_LIBRARY_EVEN;
     case HOME_SHELF:
         return SCREEN_SHELF;
     case HOME_PLAYING:
@@ -807,14 +803,106 @@ static void episodes_ok(void)
     play_spoken(&app.episodes, &app.episodes_list, "PODCAST", app.episodes.title);
 }
 
+static int library_buffer(ScreenKind screen)
+{
+    return screen == SCREEN_LIBRARY_ODD ? 1 : 0;
+}
+
+static void show_library_level(int level)
+{
+    int buffer = level % 2;
+    const LibraryLevel *shown = &app.library_menu.levels[level];
+    row_list_open(&app.library_rows[buffer], shown->count, shown->selected, false);
+    app.library_shown[buffer] = level;
+}
+
+static const LibraryLevel *library_level_of(ScreenKind screen)
+{
+    return &app.library_menu.levels[app.library_shown[library_buffer(screen)]];
+}
+
+static bool library_row(void *context, int index, ListRow *row)
+{
+    int playing = has_track() ? (int)playback().track : LIBRARY_MENU_NO_TRACK;
+    return library_menu_row(context, library(), index, playing, row);
+}
+
+static void play_from_library(LibraryPick pick)
+{
+    PlayerStatus status = playback();
+    if (status.has_track && status.state != PLAYER_IDLE && status.track == pick.track) {
+        open_now_playing();
+        return;
+    }
+    PlayerListStart start = {
+        .source = pick.source, .position = pick.position, .seed = app.now_ms, .in_order = true};
+    leave_radio();
+    if (!player_play_from(&app.player, start)) {
+        show_toast("Can't play this");
+        return;
+    }
+    library_menu_context(library_menu_top(&app.library_menu), app.context, sizeof app.context);
+    open_now_playing();
+}
+
+static void library_ok(void)
+{
+    const RowList *rows = &app.library_rows[library_buffer(top())];
+    LibraryPick pick = library_menu_choose(&app.library_menu, library(), rows->list.selected);
+    int level = app.library_menu.depth - 1;
+    switch (pick.choice) {
+    case LIBRARY_CHOICE_OPENED:
+        app.library_letter_until_ms = app.now_ms;
+        show_library_level(level);
+        push(level % 2 == 0 ? SCREEN_LIBRARY_EVEN : SCREEN_LIBRARY_ODD);
+        return;
+    case LIBRARY_CHOICE_BACK:
+        app.library_letter_until_ms = app.now_ms;
+        show_library_level(level);
+        pop_screen();
+        return;
+    case LIBRARY_CHOICE_EMPTY:
+        show_toast("Nothing here yet");
+        return;
+    case LIBRARY_CHOICE_PLAY:
+        play_from_library(pick);
+        return;
+    case LIBRARY_CHOICE_NONE:
+        return;
+    }
+}
+
+static void library_turn(InputAction action)
+{
+    PointerList *list = &app.library_rows[library_buffer(top())].list;
+    const LibraryLevel *level = library_level_of(top());
+    if (!action.fast) {
+        pointer_list_turn(list, action.direction);
+        return;
+    }
+    if (!library_menu_lettered(level)) {
+        pointer_list_turn(list, action.direction * LIBRARY_FAST_STEPS);
+        return;
+    }
+    int target = library_menu_jump(level, library(), list->selected, action.direction);
+    int moved = target - list->selected;
+    pointer_list_turn(list, moved);
+    if (moved > 1 || moved < -1) {
+        list->position = (target - (moved > 0 ? 1 : -1)) * MOTION_ONE;
+    }
+    app.library_letter = library_menu_letter(level, library(), target);
+    app.library_letter_until_ms = app.now_ms + LIBRARY_LETTER_MS;
+}
+
 static void open_source(HomeSource source)
 {
     app.opened = source;
     ScreenKind screen = screen_of(source);
     if (screen == SCREEN_SHELF) {
         shelf_open(&app.shelf, library(), &app.colors, app.shelf_position);
-    } else if (screen == SCREEN_PLAYLISTS) {
-        playlists_open(&app.playlists, library(), &app.colors, 0);
+    } else if (screen == SCREEN_LIBRARY_EVEN) {
+        library_menu_open(&app.library_menu);
+        show_library_level(0);
     } else if (screen == SCREEN_RADIO) {
         open_radio();
         return;
@@ -866,15 +954,6 @@ static void open_album(void)
     }
 }
 
-static void open_playlist(void)
-{
-    uint16_t playlist;
-    if (playlists_selected(&app.playlists, &playlist)) {
-        tracklist_open_playlist(&app.tracks, library(), playlist);
-        push(SCREEN_TRACKS);
-    }
-}
-
 static void play_from_tracks(void)
 {
     PlayerListStart start = {.source = app.tracks.query,
@@ -888,7 +967,7 @@ static void play_from_tracks(void)
         return;
     }
     StringBuilder context = string_builder_make(app.context, sizeof app.context);
-    string_builder_append(&context, app.tracks.playlist ? "PLAYLIST \xC2\xB7 " : "ALBUM \xC2\xB7 ");
+    string_builder_append(&context, "ALBUM \xC2\xB7 ");
     for (const char *letter = app.tracks.title; *letter != '\0'; letter++) {
         char value = *letter;
         string_builder_append_char(&context,
@@ -1038,38 +1117,19 @@ static void follow_history(void)
     }
 }
 
-static void follow_rings(void)
+static void save_place(void)
 {
-    PlayerStatus status = playback();
-    int track = status.has_track ? status.track : -1;
-    if (track != app.ring_track) {
-        ring_capture_end(&app.capture, app.now_ms);
-        app.ring_track = track;
-        if (track >= 0) {
-            ring_capture_begin(&app.capture, listen_stats_track_key(library(), (uint16_t)track),
-                               status.duration_ms, status.position_ms, app.now_ms);
-        }
-    }
-    HalAudioMeasure measure = hal_audio_measure();
-    if (status.state == PLAYER_PLAYING && app.now_playing.seeking == 0) {
-        ring_capture_feed(&app.capture, status.position_ms, measure.sum_squares, measure.frames);
-    }
-    if (status.state != PLAYER_PLAYING || ring_capture_due(&app.capture, app.now_ms)) {
-        if (app.capture.dirty) {
-            ring_capture_flush(&app.capture, app.now_ms);
-        }
-    }
+    remember();
+    settings_store_capture(&app.settings, playback());
+    settings_store_save(&app.settings);
+    player_save(&app.player);
 }
 
 static void power_off(void)
 {
     show_splash("Turning off");
-    ring_capture_flush(&app.capture, app.now_ms);
     listen_history_close(&app.history, app.now_ms);
-    remember();
-    settings_store_capture(&app.settings, playback());
-    settings_store_save(&app.settings);
-    player_save(&app.player);
+    save_place();
     hal_display_set_power(false);
     app.lit = false;
     hal_power_off();
@@ -1111,8 +1171,9 @@ static void turn(InputAction action)
         shelf_turn(&app.shelf, action.direction, action.fast, app.now_ms);
         app.shelf_position = app.shelf.list.selected;
         return;
-    case SCREEN_PLAYLISTS:
-        pointer_list_turn(&app.playlists.list, action.direction);
+    case SCREEN_LIBRARY_EVEN:
+    case SCREEN_LIBRARY_ODD:
+        library_turn(action);
         return;
     case SCREEN_TRACKS:
         pointer_list_turn(&app.tracks.list, action.direction);
@@ -1161,8 +1222,9 @@ static void press_ok(void)
     case SCREEN_SHELF:
         open_album();
         return;
-    case SCREEN_PLAYLISTS:
-        open_playlist();
+    case SCREEN_LIBRARY_EVEN:
+    case SCREEN_LIBRARY_ODD:
+        library_ok();
         return;
     case SCREEN_TRACKS:
         play_from_tracks();
@@ -1287,8 +1349,7 @@ static NowPlayingLook now_playing_look(void)
                              .position_ms = (uint32_t)position,
                              .duration_ms = status.duration_ms,
                              .context = app.context[0] != '\0' ? app.context : "NOW PLAYING",
-                             .format = app.format,
-                             .ring = app.capture.active ? &app.capture.ring : NULL};
+                             .format = app.format};
     return (NowPlayingLook){.palette = app.palette,
                             .battery_percent = app.view.battery_percent,
                             .now_ms = app.now_ms,
@@ -1321,6 +1382,14 @@ static void draw_list_screen(Canvas *canvas, ScreenKind screen)
         station_editor_label(&app.editor, page, label, sizeof label);
         look.hint = station_editor_hint(&app.editor, page);
         rows = station_editor_rows(&app.editor, page);
+    } else if (screen == SCREEN_LIBRARY_EVEN || screen == SCREEN_LIBRARY_ODD) {
+        const LibraryLevel *level = library_level_of(screen);
+        library_menu_label(level, label, sizeof label);
+        look.hint = library_menu_plays(level) ? "OK PLAYS \xC2\xB7 HOLD OK FOR HOME"
+                                              : "OK OPENS \xC2\xB7 HOLD OK FOR HOME";
+        rows = &app.library_rows[library_buffer(screen)];
+        look.letter =
+            screen == top() && app.now_ms < app.library_letter_until_ms ? app.library_letter : '\0';
     } else if (screen == SCREEN_BOOKS) {
         count_label(label, sizeof label, "BOOKS", app.books.count, "");
         look.note = "PICKS UP WHERE YOU LEFT OFF";
@@ -1347,9 +1416,7 @@ static void draw_screen(Canvas *canvas, ScreenKind screen)
         shelf_draw(canvas, &app.shelf,
                    (ShelfLook){app.palette, app.shelf_art, app.view.battery_percent, app.now_ms});
         return;
-    case SCREEN_PLAYLISTS:
-        playlists_draw(canvas, &app.playlists, app.palette, app.view.battery_percent);
-        return;
+
     case SCREEN_TRACKS:
         tracklist_draw(canvas, &app.tracks,
                        (TrackListLook){app.palette, app.tracks_art, app.view.battery_percent,
@@ -1366,6 +1433,8 @@ static void draw_screen(Canvas *canvas, ScreenKind screen)
                                .band = {&app.stations, app.band, app.band_count},
                                .song = &app.song});
         return;
+    case SCREEN_LIBRARY_EVEN:
+    case SCREEN_LIBRARY_ODD:
     case SCREEN_SETTINGS:
     case SCREEN_STATIONS:
     case SCREEN_STATION_ACTIONS:
@@ -1501,10 +1570,11 @@ static bool animating(void)
 {
     int32_t rest =
         home_index_of(&app.home, app.home.selected) * MOTION_ONE + app.home.nudge * HOME_NUDGE;
-    const PointerList *lists[] = {
-        &app.playlists.list,   &app.tracks.list,      &app.settings_list.list,
-        &app.editor.list.list, &app.editor.menu.list, &app.editor.pick.list,
-        &app.books_list.list,  &app.shows_list.list,  &app.episodes_list.list};
+    const PointerList *lists[] = {&app.library_rows[0].list, &app.library_rows[1].list,
+                                  &app.tracks.list,          &app.settings_list.list,
+                                  &app.editor.list.list,     &app.editor.menu.list,
+                                  &app.editor.pick.list,     &app.books_list.list,
+                                  &app.shows_list.list,      &app.episodes_list.list};
     bool lists_moving = false;
     for (size_t index = 0; index < sizeof lists / sizeof lists[0]; index++) {
         lists_moving =
@@ -1517,7 +1587,8 @@ static bool animating(void)
             (tuner_animating(&app.tuner) || tuner_clarity(&app.tuner) < BAND_ONE)) ||
            app.home.selected != app.home.readout ||
            home_readout_alpha(&app.home, app.now_ms) < 255 ||
-           app.now_ms < app.volume_until_ms + 50 || app.now_ms < app.toast.until_ms + 50;
+           app.now_ms < app.volume_until_ms + 50 || app.now_ms < app.toast.until_ms + 50 ||
+           app.now_ms < app.library_letter_until_ms + 50;
 }
 
 static CoverArt full_art(int album)
@@ -1613,9 +1684,6 @@ static void refresh_song(int band_index)
         song->offset_ms = app.now_ms - app.song_started_ms;
         if (song->offset_ms < song->duration_ms) {
             song->art = half_art(RADIO_SLOT, song->art_album);
-            if (app.capture.active && song->track == app.ring_track) {
-                song->ring = app.capture.ring;
-            }
             return;
         }
     }
@@ -1636,7 +1704,6 @@ static void refresh_song(int band_index)
     song->duration_ms = place.song.duration_ms;
     song->art_album = track.album;
     song->track = place.song.track;
-    (void)ring_load(listen_stats_track_key(library(), place.song.track), &song->ring);
     song->art = half_art(RADIO_SLOT, track.album);
     app.song_started_ms = app.now_ms - place.offset_ms;
 }
@@ -1701,9 +1768,13 @@ static void prepare_screen(ScreenKind screen)
         shelf_prepare(&app.shelf, library(), &app.colors);
         app.shelf_art = full_art(shelf_selected_album(&app.shelf, &album) ? album : NO_ALBUM);
         return;
-    case SCREEN_PLAYLISTS:
-        playlists_prepare(&app.playlists, library(), &app.colors);
+    case SCREEN_LIBRARY_EVEN:
+    case SCREEN_LIBRARY_ODD: {
+        int buffer = library_buffer(screen);
+        row_list_prepare(&app.library_rows[buffer], library_row,
+                         &app.library_menu.levels[app.library_shown[buffer]]);
         return;
+    }
     case SCREEN_TRACKS:
         tracklist_prepare(&app.tracks, library());
         app.tracks_art = full_art(app.tracks.cover_album);
@@ -1752,7 +1823,8 @@ static void update_screens(uint32_t fraction)
 {
     home_update(&app.home, app.now_ms, fraction);
     shelf_update(&app.shelf, fraction);
-    pointer_list_update(&app.playlists.list, fraction);
+    pointer_list_update(&app.library_rows[0].list, fraction);
+    pointer_list_update(&app.library_rows[1].list, fraction);
     pointer_list_update(&app.tracks.list, fraction);
     now_playing_update(&app.now_playing, app.now_ms, fraction);
     tuner_update(&app.tuner, app.now_ms, fraction);
@@ -1895,7 +1967,6 @@ static void ensure_stations(void)
 
 static void rescan_library(void)
 {
-    ring_capture_end(&app.capture, app.now_ms);
     listen_history_close(&app.history, app.now_ms);
     spoken_store_flush(&app.spoken, playback(), app.now_ms);
     player_release_output(&app.player);
@@ -1954,7 +2025,6 @@ ECHO_STARTUP_CODE static void start_up(void)
     app.stack[0] = SCREEN_HOME;
     app.full_album = NO_ALBUM;
     app.around_track = -1;
-    app.ring_track = -1;
     hal_power_confirm_start(false);
     hal_display_set_rotation(HAL_DISPLAY_PORTRAIT);
     input_init(&app.input);
@@ -1963,13 +2033,11 @@ ECHO_STARTUP_CODE static void start_up(void)
     app.books_present = spoken_shelf_folder(library(), SPOKEN_AUDIOBOOK, &shelf_folder);
     app.podcasts_present = spoken_shelf_folder(library(), SPOKEN_PODCAST, &shelf_folder);
     app.summaries_stale = true;
-    home_init(&app.home,
-              home_sources(has_track(), playlists_count(library()) > 0, app.books_present,
-                           app.podcasts_present),
+    home_init(&app.home, home_sources(has_track(), app.books_present, app.podcasts_present),
               home_wake_source(has_track()), now_ms);
     ensure_colors();
     ensure_stations();
-    refresh_playlists();
+    refresh_library_totals();
     refresh_strip();
     refresh_view();
 }
@@ -1997,7 +2065,6 @@ void app_step(void)
     use_wanted_clock();
     clock_store_step(&app.clock, app.now_ms);
     follow_history();
-    follow_rings();
     spoken_store_follow(&app.spoken, playback(), app.now_ms);
     if (setup_sleep_ended(&app.sleep, app.now_ms)) {
         if (playback().state == PLAYER_PLAYING) {
@@ -2040,7 +2107,6 @@ void app_step(void)
 
 void app_stop(void)
 {
-    ring_capture_flush(&app.capture, hal_clock_milliseconds());
     listen_history_close(&app.history, hal_clock_milliseconds());
     remember();
     player_save(&app.player);
@@ -2108,7 +2174,8 @@ void app_release_audio(void)
     if (history_on()) {
         listen_history_note_computer(&app.history, hal_clock_milliseconds());
     }
-    spoken_store_flush(&app.spoken, playback(), hal_clock_milliseconds());
+    app.now_ms = hal_clock_milliseconds();
+    save_place();
     player_release_output(&app.player);
 }
 

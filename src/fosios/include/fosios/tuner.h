@@ -42,7 +42,6 @@ typedef struct TunerSong {
     uint16_t art_album;
     uint16_t track;
     CoverArt art;
-    Ring ring;
 } TunerSong;
 
 typedef struct TunerLook {

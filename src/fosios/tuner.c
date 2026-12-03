@@ -18,8 +18,8 @@ enum {
     MAJOR_EVERY = 5,
     CARD_X = 40,
     CARD_Y = 216,
-    CARD_RADIUS = 23,
-    CARD_BARS = 56,
+    CARD_SIDE = 46,
+    CARD_BAR_GAP = 5,
     NOISE_FRAME_MS = 50,
     ARC_Y = 452,
     ARC_RADIUS = 168,
@@ -175,7 +175,7 @@ static void draw_heading(Canvas *canvas, const Station *station, uint32_t clarit
         StringBuilder builder = string_builder_make(description, sizeof description);
         string_builder_append(&builder, "Between stations");
     }
-    DrawText line = {.font = &FONT_FOSIOS_REGULAR_11, .color = palette->mute, .max_width = 216};
+    DrawText line = {.font = &FONT_FOSIOS_REGULAR_12, .color = palette->mute, .max_width = 216};
     draw_text(canvas, line, (Point){12, 84}, description);
 }
 
@@ -210,10 +210,10 @@ static void draw_names(Canvas *canvas, const Tuner *tuner, int nearest, uint32_t
         const Station *station = band_station(look.band, index);
         bool on = index == nearest && clarity > TUNER_NAMED;
         Color color = on ? palette->ink : palette->mute;
-        DrawText name = {.font = &FONT_FOSIOS_REGULAR_10, .color = color, .align = DRAW_CENTER};
+        DrawText name = {.font = &FONT_FOSIOS_REGULAR_11, .color = color, .align = DRAW_CENTER};
         draw_text(canvas, name, (Point){x, NAMES_Y}, station->name);
         if (station->mine) {
-            int half = text_width(&FONT_FOSIOS_REGULAR_10, station->name) / 2;
+            int half = text_width(&FONT_FOSIOS_REGULAR_11, station->name) / 2;
             canvas_fill_rect(canvas, (Rect){x - half - 8, NAMES_Y - 7, 4, 4}, color);
         }
     }
@@ -228,7 +228,7 @@ static void draw_needle(Canvas *canvas, const Palette *palette)
 static void draw_neighbours(Canvas *canvas, int nearest, TunerLook look)
 {
     DrawText side = {
-        .font = &FONT_FOSIOS_REGULAR_10, .color = look.palette->mute, .max_width = 104};
+        .font = &FONT_FOSIOS_REGULAR_11, .color = look.palette->mute, .max_width = 104};
     char text[STATIONS_NAME_BYTES + 4];
     const Station *before = band_station(look.band, nearest - 1);
     if (before != NULL) {
@@ -255,43 +255,31 @@ static uint32_t noise_hash(int x, int y, uint32_t frame)
     return value ^ value >> 15;
 }
 
-static void draw_noise(Canvas *canvas, Point centre, int radius, uint32_t clarity, TunerLook look)
+static void draw_noise(Canvas *canvas, Point centre, int side, uint32_t clarity, TunerLook look)
 {
     uint8_t alpha = (uint8_t)((BAND_ONE - clarity) * 242 / BAND_ONE);
     uint32_t frame = look.now_ms / NOISE_FRAME_MS;
-    int top = centre.y - radius > canvas->clip.y ? centre.y - radius : canvas->clip.y;
-    int bottom = canvas->clip.y + canvas->clip.height;
-    bottom = centre.y + radius < bottom ? centre.y + radius : bottom - 1;
-    for (int y = top; y <= bottom; y++) {
-        for (int x = centre.x - radius; x <= centre.x + radius; x++) {
-            int dx = x - centre.x;
-            int dy = y - centre.y;
-            if (dx * dx + dy * dy > radius * radius) {
-                continue;
-            }
+    int left = centre.x - side / 2;
+    int top = centre.y - side / 2;
+    for (int y = top; y < top + side; y++) {
+        for (int x = left; x < left + side; x++) {
             uint8_t level = (uint8_t)(noise_hash(x / 2, y / 2, frame) >> 24);
             Color grain = draw_fade(look.palette->bg, look.palette->mute, level);
-            canvas_blend_pixel(canvas, (Point){x, y}, grain, alpha);
+            canvas_blend_pixel(canvas, (Point){x, y}, grain, draw_alpha(alpha));
         }
     }
 }
 
-static void draw_card_ring(Canvas *canvas, const TunerSong *song, uint32_t clarity, TunerLook look)
+static void draw_card_progress(Canvas *canvas, const TunerSong *song, uint32_t clarity,
+                               TunerLook look)
 {
     const Palette *palette = look.palette;
     uint8_t alpha = alpha_of(clarity < 200 ? 200 : clarity);
-    int played = song->duration_ms > 0
-                     ? (int)((uint64_t)song->offset_ms * CARD_BARS / song->duration_ms)
-                     : -1;
-    RingStyle ring = {.inner_radius = CARD_RADIUS + 3,
-                      .bars = CARD_BARS,
-                      .length = 10,
-                      .played_bars = played,
-                      .ring = &song->ring,
-                      .played = draw_fade(palette->bg, palette->ink, alpha),
-                      .unplayed = draw_fade(palette->bg, palette->faint, alpha),
-                      .playhead = draw_fade(palette->bg, palette->acc, alpha)};
-    cover_ring_draw(canvas, (Point){CARD_X, CARD_Y}, ring);
+    ProgressStyle bar = {.played = draw_fade(palette->bg, palette->ink, alpha),
+                         .unplayed = draw_fade(palette->bg, palette->faint, alpha),
+                         .playhead = draw_fade(palette->bg, palette->acc, alpha)};
+    Rect area = {CARD_X - CARD_SIDE / 2, CARD_Y + CARD_SIDE / 2 + CARD_BAR_GAP, CARD_SIDE, 2};
+    cover_progress_draw(canvas, area, song->offset_ms, song->duration_ms, bar);
 }
 
 static void draw_card(Canvas *canvas, const Station *station, uint32_t clarity, TunerLook look)
@@ -300,15 +288,15 @@ static void draw_card(Canvas *canvas, const Station *station, uint32_t clarity, 
     const TunerSong *song = look.song;
     bool known = song != NULL && song->valid;
     CoverArt art = known ? song->art : (CoverArt){.placeholder = palette->faint};
-    cover_draw(canvas, art, (Point){CARD_X, CARD_Y}, CARD_RADIUS, palette->bg);
+    cover_draw(canvas, art, (Point){CARD_X, CARD_Y}, CARD_SIDE);
     if (clarity < BAND_ONE) {
-        draw_noise(canvas, (Point){CARD_X, CARD_Y}, CARD_RADIUS, clarity, look);
+        draw_noise(canvas, (Point){CARD_X, CARD_Y}, CARD_SIDE, clarity, look);
     }
     if (known) {
-        draw_card_ring(canvas, song, clarity, look);
+        draw_card_progress(canvas, song, clarity, look);
     }
     DrawText title = {.font = &FONT_FOSIOS_MEDIUM_15, .color = palette->ink, .max_width = 146};
-    DrawText detail = {.font = &FONT_FOSIOS_REGULAR_11, .color = palette->mute, .max_width = 146};
+    DrawText detail = {.font = &FONT_FOSIOS_REGULAR_12, .color = palette->mute, .max_width = 146};
     char line[2 * TUNER_TEXT_BYTES];
     StringBuilder builder = string_builder_make(line, sizeof line);
     if (clarity < TUNER_STATIC || !known) {
@@ -352,7 +340,7 @@ static void draw_arc_ticks(Canvas *canvas, const Tuner *tuner, const Palette *pa
 static void draw_empty(Canvas *canvas, TunerLook look)
 {
     DrawText style = {
-        .font = &FONT_FOSIOS_REGULAR_11, .color = look.palette->mute, .align = DRAW_CENTER};
+        .font = &FONT_FOSIOS_REGULAR_12, .color = look.palette->mute, .align = DRAW_CENTER};
     draw_text(canvas, style, (Point){120, 150}, "No stations yet");
     draw_text(canvas, style, (Point){120, 168}, "A station needs an hour of music");
 }
@@ -381,7 +369,7 @@ void tuner_draw(Canvas *canvas, const Tuner *tuner, TunerLook look)
     TunerLook card = look;
     card.song = song != NULL && song->station == nearest ? song : NULL;
     draw_card(canvas, station, clarity, card);
-    DrawText hint = {.font = &FONT_FOSIOS_REGULAR_10, .color = palette->mute, .align = DRAW_CENTER};
+    DrawText hint = {.font = &FONT_FOSIOS_REGULAR_11, .color = palette->mute, .align = DRAW_CENTER};
     draw_text(canvas, hint, (Point){120, 262},
               clarity > TUNER_ON_AIR ? "OK TUNES IN \xC2\xB7 HOLD OK FOR HOME"
                                      : "OK SNAPS TO THE NEAREST STATION");

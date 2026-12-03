@@ -19,7 +19,9 @@ enum {
     COMPACT_BAND_HEIGHT = 36,
     COMPACT_PITCH = 40,
     COMPACT_BOTTOM = 284,
-    NEAR = 500
+    NEAR = 500,
+    TAB_SIZE = 30,
+    TAB_RIGHT = 12
 };
 
 void row_list_open(RowList *screen, int count, int selected, bool compact)
@@ -96,7 +98,7 @@ static void draw_tall_row(Canvas *canvas, const RowList *screen, int index, cons
     bool detailed = row->detail[0] != '\0';
     draw_text(canvas, title, (Point){16, detailed ? top + 20 : top + 27}, row->title);
     if (detailed) {
-        DrawText detail = {.font = &FONT_FOSIOS_REGULAR_10,
+        DrawText detail = {.font = &FONT_FOSIOS_REGULAR_11,
                            .color = row->marked ? palette->acc
                                                 : (on ? palette->sel_mute : palette->mute),
                            .max_width = 200};
@@ -126,6 +128,16 @@ static void draw_compact_row(Canvas *canvas, const RowList *screen, int index,
     draw_text(canvas, value, (Point){226, top + 23}, row->value);
 }
 
+static void draw_letter_tab(Canvas *canvas, char letter, int band_middle, const Palette *palette)
+{
+    Rect tab = {SCREEN_WIDTH - TAB_RIGHT - TAB_SIZE, band_middle - TAB_SIZE / 2, TAB_SIZE,
+                TAB_SIZE};
+    draw_pill(canvas, tab, palette->acc);
+    char text[2] = {letter, '\0'};
+    DrawText style = {.font = &FONT_FOSIOS_MEDIUM_15, .color = palette->bg, .align = DRAW_CENTER};
+    draw_text(canvas, style, (Point){tab.x + TAB_SIZE / 2, band_middle + 6}, text);
+}
+
 void row_list_draw(Canvas *canvas, const RowList *screen, RowListLook look)
 {
     const Palette *palette = look.palette;
@@ -149,7 +161,10 @@ void row_list_draw(Canvas *canvas, const RowList *screen, RowListLook look)
     if (screen->list.count > 0) {
         draw_pointer_right(canvas, (Point){7, band_y + band_height / 2}, 7, palette->acc);
     }
-    DrawText note = {.font = &FONT_FOSIOS_REGULAR_10, .color = palette->mute, .align = DRAW_CENTER};
+    if (look.letter != '\0' && screen->list.count > 0) {
+        draw_letter_tab(canvas, look.letter, band_y + band_height / 2, palette);
+    }
+    DrawText note = {.font = &FONT_FOSIOS_REGULAR_11, .color = palette->mute, .align = DRAW_CENTER};
     if (look.note != NULL) {
         draw_text(canvas, note, (Point){SCREEN_WIDTH / 2, 292}, look.note);
     }

@@ -9,10 +9,10 @@ add_library(fosios_app STATIC
     home.c
     home_view.c
     input.c
+    library_menu.c
     motion.c
     now_playing.c
     palette.c
-    playlists.c
     pointer_list.c
     prefs.c
     row_list.c
@@ -29,6 +29,6 @@ if(CMAKE_CROSSCOMPILING)
     target_compile_definitions(fosios_app PRIVATE ECHO_RESIDENT_TABLES ECHO_STARTUP_SECTIONS)
 endif()
 target_link_libraries(fosios_app
-    PUBLIC fosios_radio fosios_rings echo_engine echo_fonts echo_ui echo_gfx echo_hal
+    PUBLIC fosios_radio echo_engine echo_fonts echo_ui echo_gfx echo_hal
     PRIVATE echo_options echo_compact echo_lto
 )

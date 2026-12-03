@@ -11,11 +11,13 @@ enum {
     SCREEN_WIDTH = 240,
     COVER_X = 120,
     COVER_Y = 128,
-    COVER_RADIUS = 58,
-    STEP_PIXELS = 150,
-    RING_BARS = 96,
-    RING_GAP = 6,
-    RING_LENGTH = 24,
+    COVER_SIDE = 112,
+    STEP_PIXELS = 130,
+    TIMER_WIDTH = 120,
+    BAR_LEFT = 12,
+    BAR_Y = 290,
+    BAR_WIDTH = 216,
+    BAR_HEIGHT = 2,
     SEEK_SLOW = 8,
     SEEK_MEDIUM = 20,
     SEEK_FAST = 40
@@ -44,6 +46,10 @@ bool now_playing_turn(NowPlaying *screen, int direction, uint32_t now_ms)
 {
     int next = screen->preview + direction;
     if (!has_track(screen, next)) {
+        screen->preview_position += direction * NOW_PLAYING_BUMP;
+        if (screen->preview != 0) {
+            screen->preview_until_ms = now_ms + NOW_PLAYING_PREVIEW_MS;
+        }
         return false;
     }
     screen->preview = next;
@@ -94,45 +100,31 @@ static void track_detail(const CatalogTrack *track, char *buffer, size_t capacit
     catalog_join(buffer, capacity, pair, minutes);
 }
 
-static void draw_cover_at(Canvas *canvas, const NowPlaying *screen, int offset, NowPlayingLook look)
+static void draw_cover_at(Canvas *canvas, const NowPlaying *screen, int offset)
 {
     const NowPlayingTrack *entry = &screen->around[offset + NOW_PLAYING_LOOK_BACK];
     int32_t away = offset * MOTION_ONE - screen->preview_position;
     int32_t distance = away < 0 ? -away : away;
     int32_t shrink = distance > MOTION_ONE ? MOTION_ONE : distance;
-    int radius = COVER_RADIUS - (int)(COVER_RADIUS * 2 * shrink / (5 * MOTION_ONE));
+    int side = COVER_SIDE - (int)(COVER_SIDE * 2 * shrink / (5 * MOTION_ONE));
     int x = COVER_X + (int)(away * STEP_PIXELS / MOTION_ONE);
     if (x < -90 || x > SCREEN_WIDTH + 90) {
         return;
     }
-    cover_draw(canvas, entry->art, (Point){x, COVER_Y}, radius, look.palette->bg);
-    int played = -1;
-    if (offset == 0 && look.state.duration_ms > 0) {
-        played = (int)((uint64_t)look.state.position_ms * RING_BARS / look.state.duration_ms);
-    }
-    RingStyle ring = {.inner_radius = radius + RING_GAP,
-                      .bars = RING_BARS,
-                      .length = RING_LENGTH * radius / COVER_RADIUS,
-                      .played_bars = played,
-                      .ring = offset == 0 ? look.state.ring : NULL,
-                      .played = look.palette->ink,
-                      .unplayed = look.palette->faint,
-                      .playhead = look.palette->acc};
-    cover_ring_draw(canvas, (Point){x, COVER_Y}, ring);
+    cover_draw(canvas, entry->art, (Point){x, COVER_Y}, side);
 }
 
-static void draw_covers(Canvas *canvas, const NowPlaying *screen, NowPlayingLook look)
+static void draw_covers(Canvas *canvas, const NowPlaying *screen)
 {
     int centre =
         (screen->preview_position + (screen->preview_position < 0 ? -500 : 500)) / MOTION_ONE;
-    bool still = screen->preview == 0 && screen->preview_position == 0;
-    for (int offset = centre - 1; offset <= centre + 1 && !still; offset++) {
+    for (int offset = centre - 1; offset <= centre + 1; offset++) {
         if (offset != centre && has_track(screen, offset)) {
-            draw_cover_at(canvas, screen, offset, look);
+            draw_cover_at(canvas, screen, offset);
         }
     }
     if (has_track(screen, centre)) {
-        draw_cover_at(canvas, screen, centre, look);
+        draw_cover_at(canvas, screen, centre);
     }
 }
 
@@ -163,13 +155,18 @@ static void draw_preview_text(Canvas *canvas, const NowPlaying *screen, NowPlayi
     draw_text(canvas, title, (Point){120, 246}, track->title);
     char detail[3 * CATALOG_TEXT_BYTES];
     track_detail(track, detail, sizeof detail, true);
-    DrawText line = {.font = &FONT_FOSIOS_REGULAR_11,
+    DrawText line = {.font = &FONT_FOSIOS_REGULAR_12,
                      .color = palette->mute,
                      .align = DRAW_CENTER,
                      .max_width = 216};
     draw_text(canvas, line, (Point){120, 264}, detail);
-    DrawText hint = {.font = &FONT_FOSIOS_REGULAR_10, .color = palette->acc, .align = DRAW_CENTER};
-    draw_text(canvas, hint, (Point){120, 285}, "OK PLAYS THIS \xC2\xB7 OR WAIT");
+    DrawText hint = {.font = &FONT_FOSIOS_REGULAR_11, .color = palette->acc, .align = DRAW_CENTER};
+    draw_text(canvas, hint, (Point){120, 285}, "OK PLAYS IT \xC2\xB7 WAIT TO GO BACK");
+    int32_t left = (int32_t)(screen->preview_until_ms - look.now_ms);
+    if (left > 0) {
+        int width = (int)(left * TIMER_WIDTH / NOW_PLAYING_PREVIEW_MS);
+        canvas_fill_rect(canvas, (Rect){120 - width / 2, 293, width, 2}, palette->acc);
+    }
 }
 
 static void draw_seek_bubble(Canvas *canvas, NowPlayingLook look, int direction)
@@ -197,17 +194,19 @@ static void draw_current_text(Canvas *canvas, const NowPlaying *screen, NowPlayi
     draw_text(canvas, title, (Point){120, 246}, track->title);
     char detail[2 * CATALOG_TEXT_BYTES];
     track_detail(track, detail, sizeof detail, false);
-    DrawText line = {.font = &FONT_FOSIOS_REGULAR_11,
+    DrawText line = {.font = &FONT_FOSIOS_REGULAR_12,
                      .color = palette->mute,
                      .align = DRAW_CENTER,
                      .max_width = 216};
     draw_text(canvas, line, (Point){120, 264}, detail);
-    DrawText hint = {.font = &FONT_FOSIOS_REGULAR_10, .color = palette->acc, .align = DRAW_CENTER};
+    DrawText hint = {.font = &FONT_FOSIOS_REGULAR_11, .color = palette->acc, .align = DRAW_CENTER};
     if (screen->seeking != 0) {
-        draw_text(canvas, hint, (Point){120, 283}, "SPEEDS UP THE LONGER YOU HOLD");
-    } else if (look.state.ring != NULL && !ring_any_heard(look.state.ring)) {
-        draw_text(canvas, hint, (Point){120, 283}, "FIRST LISTEN \xC2\xB7 DRAWING AS IT PLAYS");
+        draw_text(canvas, hint, (Point){120, 281}, "SPEEDS UP THE LONGER YOU HOLD");
     }
+    ProgressStyle bar = {
+        .played = palette->ink, .unplayed = palette->faint, .playhead = palette->acc};
+    cover_progress_draw(canvas, (Rect){BAR_LEFT, BAR_Y, BAR_WIDTH, BAR_HEIGHT},
+                        look.state.position_ms, look.state.duration_ms, bar);
     char elapsed[12];
     char remaining[16] = "-";
     chrome_minutes_seconds(elapsed, look.state.position_ms);
@@ -215,11 +214,11 @@ static void draw_current_text(Canvas *canvas, const NowPlaying *screen, NowPlayi
                         ? look.state.duration_ms - look.state.position_ms
                         : 0;
     chrome_minutes_seconds(remaining + 1, left);
-    DrawText small = {.font = &FONT_FOSIOS_REGULAR_10, .color = palette->mute};
+    DrawText small = {.font = &FONT_FOSIOS_REGULAR_11, .color = palette->mute};
     draw_text(canvas, small, (Point){12, 304}, elapsed);
     small.align = DRAW_RIGHT;
     draw_text(canvas, small, (Point){228, 304}, remaining);
-    DrawText middle = {.font = &FONT_FOSIOS_REGULAR_10,
+    DrawText middle = {.font = &FONT_FOSIOS_REGULAR_11,
                        .color = look.state.playing ? palette->mute : palette->acc,
                        .align = DRAW_CENTER};
     draw_text(canvas, middle, (Point){120, 304}, look.state.playing ? look.state.format : "PAUSED");
@@ -233,11 +232,11 @@ void now_playing_draw(Canvas *canvas, const NowPlaying *screen, NowPlayingLook l
     chrome_status(canvas, look.palette, label, look.battery_percent);
     if (!has_track(screen, 0)) {
         DrawText empty = {
-            .font = &FONT_FOSIOS_REGULAR_11, .color = look.palette->mute, .align = DRAW_CENTER};
+            .font = &FONT_FOSIOS_REGULAR_12, .color = look.palette->mute, .align = DRAW_CENTER};
         draw_text(canvas, empty, (Point){120, 160}, "Nothing playing");
         return;
     }
-    draw_covers(canvas, screen, look);
+    draw_covers(canvas, screen);
     if (screen->preview != 0) {
         draw_pointer_down(canvas, (Point){120, 39}, 6, look.palette->acc);
         draw_preview_text(canvas, screen, look);

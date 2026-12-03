@@ -1,13 +1,8 @@
 #include "fosios/cover.h"
 
-#include <stddef.h>
-
-#include "fosios/draw.h"
-
 enum {
-    FULL_TURN = 36000,
-    HOLE_RADIUS_DIVISOR = 25,
-    RING_SHORTEST_PART = 6
+    PLAYHEAD_WIDTH = 2,
+    PLAYHEAD_REACH = 3
 };
 
 static const Color PLACEHOLDER_COLORS[] = {
@@ -27,84 +22,32 @@ Color cover_placeholder_color(uint32_t seed)
     return PLACEHOLDER_COLORS[seed % (sizeof PLACEHOLDER_COLORS / sizeof PLACEHOLDER_COLORS[0])];
 }
 
-static int half_width(int radius, int dy)
+void cover_draw(Canvas *canvas, CoverArt art, Point centre, int side)
 {
-    int width = radius;
-    while (width > 0 && width * width + dy * dy > radius * radius) {
-        width--;
-    }
-    return width;
-}
-
-static Color sample(CoverArt art, int x, int y, int diameter)
-{
-    if (!art.present) {
-        return art.placeholder;
-    }
-    int source_x = x * art.image.width / diameter;
-    int source_y = y * art.image.height / diameter;
-    return art.image.pixels[source_y * art.image.width + source_x];
-}
-
-static void draw_row(Canvas *canvas, CoverArt art, Point centre, int radius, int dy)
-{
-    int reach = half_width(radius, dy);
-    int diameter = 2 * radius;
-    Rect clip = canvas->clip;
-    int y = centre.y + dy;
-    if (y < clip.y || y >= clip.y + clip.height) {
+    int left = centre.x - side / 2;
+    int top = centre.y - side / 2;
+    if (!art.present || art.image.width <= 0 || art.image.height <= 0) {
+        canvas_fill_rect(canvas, (Rect){left, top, side, side}, art.placeholder);
         return;
     }
-    for (int dx = -reach; dx < reach; dx++) {
-        Color color = sample(art, dx + radius, dy + radius, diameter);
-        canvas_fill_rect(canvas, (Rect){centre.x + dx, y, 1, 1}, color);
-    }
+    image_draw_quad(canvas, art.image, (Quad){left, side, top, side, top, side});
 }
 
-void cover_draw(Canvas *canvas, CoverArt art, Point centre, int radius, Color background)
+void cover_progress_draw(Canvas *canvas, Rect area, uint32_t position, uint32_t length,
+                         ProgressStyle style)
 {
-    for (int dy = -radius; dy < radius; dy++) {
-        draw_row(canvas, art, centre, radius, dy);
+    int played = 0;
+    if (length > 0) {
+        uint32_t reached = position < length ? position : length;
+        played = (int)((uint64_t)reached * (uint32_t)area.width / length);
     }
-    int hole = radius / HOLE_RADIUS_DIVISOR + 2;
-    draw_disc(canvas, centre, 2 * hole, background);
-}
-
-static int loudest_of(const Ring *ring)
-{
-    int loudest = 1;
-    for (int bin = 0; ring != NULL && bin < RING_BINS; bin++) {
-        if (ring_heard(ring, bin) && ring->bins[bin] > loudest) {
-            loudest = ring->bins[bin];
-        }
-    }
-    return loudest;
-}
-
-void cover_ring_draw(Canvas *canvas, Point centre, RingStyle style)
-{
-    DrawPolar inner = {centre.x, centre.y, style.inner_radius};
-    int loudest = loudest_of(style.ring);
-    int shortest = style.length / RING_SHORTEST_PART;
-    for (int bar = 0; bar < style.bars; bar++) {
-        int angle = (2 * bar + 1) * FULL_TURN / (2 * style.bars);
-        Color color = bar < style.played_bars ? style.played : style.unplayed;
-        int length = style.ring == NULL ? shortest : 0;
-        int bin = bar * RING_BINS / style.bars;
-        if (style.ring != NULL && ring_heard(style.ring, bin)) {
-            length = shortest + (style.length - shortest) * style.ring->bins[bin] / loudest;
-        }
-        if (length == 0) {
-            Point dot = draw_polar_point(inner, angle);
-            canvas_fill_rect(canvas, (Rect){dot.x, dot.y, 1, 1}, style.unplayed);
-            continue;
-        }
-        DrawPolar outer = {centre.x, centre.y, style.inner_radius + length};
-        draw_line(canvas, draw_polar_point(inner, angle), draw_polar_point(outer, angle), color);
-    }
-    if (style.played_bars >= 0) {
-        int angle = style.played_bars * FULL_TURN / style.bars;
-        DrawPolar head = {centre.x, centre.y, style.inner_radius - 3};
-        draw_disc(canvas, draw_polar_point(head, angle), 6, style.playhead);
-    }
+    canvas_fill_rect(canvas, (Rect){area.x, area.y, played, area.height}, style.played);
+    canvas_fill_rect(canvas, (Rect){area.x + played, area.y, area.width - played, area.height},
+                     style.unplayed);
+    int head = area.x + played - PLAYHEAD_WIDTH / 2;
+    head = head < area.x ? area.x : head;
+    head =
+        head > area.x + area.width - PLAYHEAD_WIDTH ? area.x + area.width - PLAYHEAD_WIDTH : head;
+    Rect mark = {head, area.y - PLAYHEAD_REACH, PLAYHEAD_WIDTH, area.height + 2 * PLAYHEAD_REACH};
+    canvas_fill_rect(canvas, mark, style.playhead);
 }

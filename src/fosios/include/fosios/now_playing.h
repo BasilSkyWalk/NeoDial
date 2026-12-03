@@ -5,6 +5,7 @@
 
 #include "fosios/catalog.h"
 #include "fosios/cover.h"
+#include "fosios/motion.h"
 #include "fosios/palette.h"
 #include "gfx/canvas.h"
 
@@ -12,7 +13,8 @@ enum {
     NOW_PLAYING_LOOK_BACK = 2,
     NOW_PLAYING_LOOK_AHEAD = 5,
     NOW_PLAYING_AROUND = NOW_PLAYING_LOOK_BACK + 1 + NOW_PLAYING_LOOK_AHEAD,
-    NOW_PLAYING_PREVIEW_MS = 2500,
+    NOW_PLAYING_PREVIEW_MS = 4000,
+    NOW_PLAYING_BUMP = MOTION_ONE / 6,
     NOW_PLAYING_SEEK_SLOW_MS = 1500,
     NOW_PLAYING_SEEK_FAST_MS = 3000
 };
@@ -38,7 +40,6 @@ typedef struct NowPlayingState {
     uint32_t duration_ms;
     const char *context;
     const char *format;
-    const Ring *ring;
 } NowPlayingState;
 
 typedef struct NowPlayingLook {

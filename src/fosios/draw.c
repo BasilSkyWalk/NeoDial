@@ -174,8 +174,7 @@ void draw_pointer_down(Canvas *canvas, Point tip, int half_width, Color color)
 void draw_pointer_right(Canvas *canvas, Point tip, int half_height, Color color)
 {
     for (int column = 0; column <= half_height; column++) {
-        int reach = half_height - column;
-        canvas_fill_rect(canvas, (Rect){tip.x - column, tip.y - reach, 1, 2 * reach + 1}, color);
+        canvas_fill_rect(canvas, (Rect){tip.x - column, tip.y - column, 1, 2 * column + 1}, color);
     }
 }
 
@@ -189,7 +188,12 @@ void draw_pill(Canvas *canvas, Rect area, Color color)
               color);
 }
 
+uint8_t draw_alpha(uint8_t alpha)
+{
+    return (uint8_t)((alpha * COLOR_ALPHA_OPAQUE + DRAW_OPAQUE / 2) / DRAW_OPAQUE);
+}
+
 Color draw_fade(Color background, Color color, uint8_t alpha)
 {
-    return color_blend(background, color, alpha);
+    return color_blend(background, color, draw_alpha(alpha));
 }

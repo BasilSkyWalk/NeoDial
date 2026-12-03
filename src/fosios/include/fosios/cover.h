@@ -5,7 +5,6 @@
 
 #include "gfx/canvas.h"
 #include "gfx/image.h"
-#include "rings/ring.h"
 
 typedef struct CoverArt {
     Image image;
@@ -13,17 +12,13 @@ typedef struct CoverArt {
     Color placeholder;
 } CoverArt;
 
-typedef struct RingStyle {
-    int inner_radius;
-    int bars;
-    int length;
-    int played_bars;
-    const Ring *ring;
+typedef struct ProgressStyle {
     Color played;
     Color unplayed;
     Color playhead;
-} RingStyle;
+} ProgressStyle;
 
 Color cover_placeholder_color(uint32_t seed);
-void cover_draw(Canvas *canvas, CoverArt art, Point centre, int radius, Color background);
-void cover_ring_draw(Canvas *canvas, Point centre, RingStyle style);
+void cover_draw(Canvas *canvas, CoverArt art, Point centre, int side);
+void cover_progress_draw(Canvas *canvas, Rect area, uint32_t position, uint32_t length,
+                         ProgressStyle style);

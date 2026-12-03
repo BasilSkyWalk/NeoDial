@@ -26,8 +26,7 @@ What makes it different from other firmware:
 
 1. **Home is an input selector**, like the knob on a hi-fi amplifier. A curved scale at the bottom picks a source; the top half shows a live readout for it.
 2. **Radio**: stations made from your own library (rules, your playlists, stations you add) that play on a schedule set by the clock, so tuning in joins a song already in progress. Between stations you hear and see static.
-3. **The loudness ring**: each song's loudness shape drawn as a ring around its cover, recorded as you listen. Songs you've never heard are blank and fill in as they play. Albums show the combined shape of their tracks.
-4. **Paper and ink**: a warm light screen with one signal-orange accent, or its dark counterpart for the black Neo, instead of the usual black DAP interface.
+3. **Paper and ink**: a warm light screen with one signal-orange accent, or its dark counterpart for the black Neo, instead of the usual black DAP interface.
 
 ---
 
@@ -58,7 +57,7 @@ What makes it different from other firmware:
 | Repo | Owns | Doesn't own |
 |---|---|---|
 | `BasilSkyWalk/echopod` | The engine and the hardware: library and rescan, codecs, gapless playback on core 1, play queue and Up Next, resume, equalizer, Bluetooth, listening history, clock store, strip renderer, screen stack, key gestures, simulators, image packaging and flashing tools, **and Neo board support**. Also EchoPod the product (its screens, themes, theme editor). | Anything Dial-specific. |
-| `BasilSkyWalk/dial` (new) | Dial the product: its screens, input model, Radio, loudness rings, palettes and drawing, its settings and save files, docs, issues, releases, website. | A copy of the engine. echopod is a git submodule at `engine/`, pinned to a commit. |
+| `BasilSkyWalk/dial` (new) | Dial the product: its screens, input model, Radio, palettes and drawing, its settings and save files, docs, issues, releases, website. | A copy of the engine. echopod is a git submodule at `engine/`, pinned to a commit. |
 
 Reference only, not dependencies:
 
@@ -99,7 +98,6 @@ dial/
   engine/            echopod, as a git submodule (pinned)
   src/
     radio/           station rules, membership index, permutation, schedule. Depends on engine core and library only. Fully unit-tested.
-    rings/           loudness ring format, capture, album shape sampling. Depends on engine core only.
     dial/            screens, input model, palettes, drawing; implements app/app.h.
   platform/          thin wrappers that build the engine's sim and device platforms with Dial's interface
   tests/
@@ -169,8 +167,8 @@ _Decide:_ holding a volume button does three jobs depending on context (seek, sk
 ### 5.3 Wheel speed
 
 - A click that arrives when at least 5 clicks have happened in the last 350 ms is **fast**.
-- On Radio and the Shelf, a fast click moves 2 steps.
-- On the Shelf, fast clicks show the alphabet scale for 700 ms after the last fast click (section 7.4).
+- On Radio and the Shelf, a fast click moves 2 steps. In the Library's A–Z lists a fast click jumps a letter (section 7.6); in its other lists it moves 4 rows.
+- On the Shelf, fast clicks show the letter tab for 700 ms after the last fast click (section 7.4).
 
 ### 5.4 Motion
 
@@ -190,9 +188,9 @@ Two palettes. Default follows the finish: Paper for the silver Neo, Ink for the 
 | Token | Paper | Ink | Use |
 |---|---|---|---|
 | `bg` | `#ECE8DF` | `#151412` | Background |
-| `ink` | `#1C1B19` | `#ECE8DF` | Main text, scale, played ring bars |
+| `ink` | `#1C1B19` | `#ECE8DF` | Main text, scale, played part of the progress bar |
 | `mute` | `#66615A` | `#958F84` | Secondary text, minor ticks |
-| `faint` | `#CBC5B8` | `#38352F` | Unplayed ring bars, dividers, arcs |
+| `faint` | `#CBC5B8` | `#38352F` | Rest of the progress bar, dividers, arcs |
 | `acc` | `#E4572E` | `#F0643A` | The pointer, playhead, warnings, live dot. Nothing else. |
 | `selBg` | `#1C1B19` | `#ECE8DF` | Selected row band |
 | `selInk` | `#ECE8DF` | `#151412` | Text on the band |
@@ -213,8 +211,8 @@ Spines on the Shelf use each album's own colour (the main colour of its cover, c
 - **Pointer**: an orange triangle (12 × 7 px) or a 2.5 px orange needle. Lists use a 7 px orange triangle at the left edge, centred on the selected row band.
 - **Toast**: a pill in `selBg` with `selInk` text, centred near the top, 1.1 s.
 - **Volume overlay**: a pill near the bottom, "VOL" and a bar showing 0–30, 1.2 s after the last change.
-- **Covers**: EchoPod's 112 px covers. Round covers (Radio, Now Playing, Home readouts, the selected album) are clipped to a circle with a small hole in the middle in `bg`. Square covers elsewhere.
-- **Loudness ring**: section 9.
+- **Covers**: square everywhere, drawn from EchoPod's 112 px and 56 px covers at their own size where possible (Now Playing 112, Home readouts and the Radio card 46–56, the track list header 44). Round covers looked rough on the Neo's screen and were dropped.
+- **Progress bar**: a 2 px line, played part `ink`, the rest `faint`, with a 2 × 8 px `acc` playhead.
 
 ---
 
@@ -225,24 +223,24 @@ Home is the root. Every other screen is pushed from Home or from a screen above 
 ### 7.1 Home
 
 - **Selector**: a circle centred at (120, 430), radius 206, of which the top arc shows. Sources sit 30° apart. Labels at radius 176: the one under the pointer at 24 px in `ink`, its neighbours at 12 px in `mute`. Minor ticks every 7.5°, a major tick at each source, a thick end-stop past the first and last source. Orange pointer fixed at the top. A row of dots near the bottom shows position.
-- **Sources, in order**: Playlists · Shelf · Playing · Radio · Books · Podcasts · Settings.
+- **Sources, in order**: Library · Shelf · Playing · Radio · Books · Podcasts · Settings.
   - Playing appears only when a track is loaded.
-  - Playlists, Books and Podcasts appear only when the card has some.
+  - Books and Podcasts appear only when the card has some. Library is always there.
   - _Decide (phase 2):_ let people hide and reorder sources from Settings.
 - **Two clicks per source.** A single click nudges the scale 30% of the way and rests there, still on its source (OK opens it); a click back returns it. The second click in the same direction moves to the next source. The selector stops at the ends; it doesn't wrap.
 - **Readout** (top half, y 28–160) for the source under the pointer:
 
   | Source | Readout |
   |---|---|
-  | Playing | Round cover with its loudness ring and playhead, title, artist · album, elapsed / length, format. Label: NOW PLAYING, NOW PLAYING · station name, or PAUSED. |
+  | Playing | Square cover, title, artist · album, elapsed / length, format. Label: NOW PLAYING, NOW PLAYING · station name, or PAUSED. |
   | Radio | RADIO · ON AIR or TUNING, the station name large, the song on air and its artist, a small band with the needle and neighbouring station names. |
-  | Shelf | The album where you left the Shelf, with its round cover and album ring, play count and last played, and a strip of every album's colour with the current one taller. |
-  | Playlists | Each playlist with its colour bar, song count and length, and "EACH ONE IS ALSO A RADIO STATION". |
+  | Shelf | The album where you left the Shelf, with its cover, play count and last played, and a strip of every album's colour with the current one taller. |
+  | Library | LIBRARY, the number of songs, artists, albums and playlists, and PLUS GENRES AND FOLDERS. |
   | Books / Podcasts | What's in progress and how far, or new episodes. |
   | Settings | Bluetooth, Equalizer, Sleep timer (counting down when set) and Battery. |
 
 - **The readout only changes once the pointer settles** (220 ms after the last click), fading in over 180 ms. While the pointer is away from the readout's source, the readout dims to 30%.
-- **OK** opens the source: Playlists → Playlists; Shelf → Shelf; Playing → Now Playing (and resumes if paused); Radio → Radio; Settings → Settings; Books / Podcasts → a toast until their screens are built.
+- **OK** opens the source: Library → Library; Shelf → Shelf; Playing → Now Playing (and resumes if paused); Radio → Radio; Settings → Settings; Books / Podcasts → a toast until their screens are built.
 - **On wake** the pointer rests on Playing, or Radio when nothing is loaded.
 
 ### 7.2 Radio
@@ -251,7 +249,7 @@ Home is the root. Every other screen is pushed from Home or from a screen above 
 - **The band**: ticks 9 px per click, a major tick every 5. Station names above their ticks; your own stations (playlists and ones you added) have a small square before the name. Ticks beyond the first and last station are drawn in `faint`. The needle is fixed at the centre. The names of the stations either side show below the band.
 - **No frequency numbers anywhere.** Stations are named, not numbered.
 - **Clarity**: with `d` = clicks from the nearest station, clarity `c = clamp(1 − (d − 0.12) / 2.2, 0, 1)`. One click off is about 0.6, two is about 0.15.
-- **Card**: a round cover of the song on air with the station's ring and playhead, the title and "artist · joined m:ss in". Below clarity 1 the cover is overlaid with moving noise in proportion. Below 0.35 the card says "Static / Nearest is …".
+- **Card**: a square cover of the song on air with a progress bar under it, the title and "artist · joined m:ss in". Below clarity 1 the cover is overlaid with moving noise in proportion. Below 0.35 the card says "Static / Nearest is …".
 - **Sound**: static gain `(1 − c) · 0.3`; station audio gain `c^1.5 · 0.9` (section 8.5).
 - **Hint line**: "OK tunes in · hold OK for home" when locked, "OK snaps to the nearest station" otherwise.
 - **Bottom**: an arc centred at (120, 452), radius 168, with ticks every 3.75° (a longer one every 4, one per click) that **turn with the physical wheel**, and a fixed orange tick at the top.
@@ -262,38 +260,49 @@ Home is the root. Every other screen is pushed from Home or from a screen above 
 
 ### 7.3 Now Playing
 
-- **Cover**: round, 116 px across in the prototype, centred at (120, 128). Use EchoPod's 112 px cover at 1:1 if scaling costs too much. It turns slowly while playing (about 0.08 turns a second; none with Reduce motion).
-- **Ring**: 96 bars around the cover from radius 64, each `4 + 20 · loudness` long, 1.6 px wide with round ends. Played bars `ink`, unplayed `faint`. Bins never heard show as a 1 px dot in `faint`. Orange playhead dot on the inner edge.
-- **Text**: title at 17 px, "artist · album" at 11 px. If the song has never been heard: FIRST LISTEN · DRAWING AS IT PLAYS in `acc`. Bottom row: elapsed, format (or PAUSED in `acc`), remaining.
+- **Cover**: square, EchoPod's 112 px cover at 1:1, centred at (120, 128). Scaling it up looked soft or blocky.
+- **Progress bar**: full width (x 12–228) at y 290, just above the bottom row, as in 6.3. It replaces the loudness ring, which was dropped along with the listening capture behind it.
+- **Text**: title at 16 px, "artist · album" at 12 px. Bottom row: elapsed, format (or PAUSED in `acc`), remaining.
 - **Status label**: "station · LIVE" with a small orange dot, "station · TIME-SHIFTED", "ALBUM · title", "PLAYLIST · name", or FAST FORWARD / REWIND while seeking.
 - **Turning previews; it never seeks.**
-  - Each click slides the covers sideways (150 px per step, neighbours at 60% size) to show the next or previous song in the queue, with "UP NEXT · n" or "PREVIOUS · n", the title, "artist · album · length" and OK PLAYS THIS · OR WAIT. The current song keeps playing.
+  - The previous and next covers always peek in at the screen edges (60% size), so you can see which way each direction goes.
+  - Each click slides the covers sideways (130 px per step) to show the next or previous song in the queue, with "UP NEXT · n" or "PREVIOUS · n", the title, "artist · album · length" and OK PLAYS IT · WAIT TO GO BACK. The current song keeps playing.
   - On a station you can only look ahead, up to 5 songs.
-  - After 2.5 s with no click, it slides back to the current song.
+  - A 2 px `acc` line under the hint shrinks from 120 px to nothing as the preview runs out. After 4 s with no click, it slides back to the current song. Each click starts the 4 s again.
+  - At the last song you can preview (or before the first), a click nudges the covers a sixth of a step and they spring back; an open preview keeps its full 4 s.
   - OK plays the previewed song from its start. On a station, that takes the station off its live schedule (TIME-SHIFTED).
 - **OK** (no preview showing): play / pause, at once. Pausing a station takes it off the live schedule.
-- **Seeking**: hold vol + or vol −. Speed 8 s per second for the first 1.5 s held, then 20, then 40. A time bubble shows over the cover ("» 4:12"), the playhead grows, and the hint reads SPEEDS UP THE LONGER YOU HOLD. Seeking a station takes it off the live schedule. A tap still changes the volume.
+- **Seeking**: hold vol + or vol −. Speed 8 s per second for the first 1.5 s held, then 20, then 40. A time bubble shows over the cover ("» 4:12"), the bar follows, and the hint reads SPEEDS UP THE LONGER YOU HOLD. Seeking a station takes it off the live schedule. A tap still changes the volume.
 - Use EchoPod's play queue and Up Next for what plays next. A track list or playlist plays in its own order. A station plays its schedule (section 8.4).
 
 ### 7.4 Shelf
 
 - All albums, A–Z, as horizontal spines 22 px tall with 2 px gaps, each in its album colour, title left (11 px) and artist right in small capitals.
-- **Fixed pointer**: the selected album is always at y 124, opened out to 66 px with a dark band, a round cover with its album ring, title (15 px), "artist · year", and "PLAYED n× · LAST month" or NEVER PLAYED in `acc`. The other spines slide past. Orange triangle at the left edge. At the ends, empty space shows above the first or below the last album.
-- **Fast spin** shows the alphabet scale: a band over the selected album with the letters A–Z 24 px apart sliding under a fixed orange pointer, the current letter large. Letters with no albums are dimmed. It disappears 700 ms after the last fast click.
+- **Fixed stage**: a dark band from just under the status bar (y 26) to y 202 always shows the selected album as an open CD case (its cover, lit and slightly turned, with a reflection on dark bands), title (15 px) and "artist · year". It never moves or resizes. Each click changes the case at once; while the list is still easing, the case turns a little further, up to a third, and settles back.
+- The albums after it are closed case spines below the stage, five in view. They slide one spine (24 px) per click: turning forward, the next spine slides up into the stage; turning back, the album leaving the stage slides down out of it. Nothing shows above the stage. Orange triangle at the left edge. Past the last album, empty space shows below it.
+- **Fast spin** shows a letter tab: a 30 px `acc` circle left of the case with the selected album's first letter (# for titles that don't start with a letter). It disappears 700 ms after the last fast click.
 - **OK** opens the album's track list.
 - Home remembers where you left the Shelf.
 
-### 7.5 Album and playlist track list
+### 7.5 Album track list
 
-- **Header**: round cover with album ring, title, "artist · year" (or "Playlist · in your order"), and "n TRACKS · m MIN · format".
+- **Header**: square cover, title, "artist · year" (or "Playlist · in your order"), and "n TRACKS · m MIN · format".
 - **Rows**: track number, **song title first**, length on the right. An orange dot marks the one playing. Fixed pointer band at y 150.
-- **Order**: albums in disc then track number from the tags; playlists in file order. Never shuffled, never by file name unless the tags are missing.
+- **Order**: albums in disc then track number from the tags. Never shuffled, never by file name unless the tags are missing.
 - **OK** plays from the track under the pointer, opening Now Playing.
 
-### 7.6 Playlists
+### 7.6 Library
 
-- Every playlist the library found (`.m3u`, `.m3u8`), with its colour bar (from its first album's cover colour), name, song count and length. Fixed pointer list. A note at the bottom: FROM .M3U FILES ON THE CARD.
-- **OK** opens the playlist as a track list (7.5).
+Every way into the music, as plain lists in the same style as Settings (tall rows, fixed pointer band, orange triangle).
+
+- **Menu**: Songs, Artists, Album artists, Albums, Genres, Playlists, Folders, each with its count on the right (Folders has none). Label: LIBRARY.
+- **Lists below it**: Songs (every song, A–Z by title, "artist · album" and length), Artists / Album artists / Genres (name and "n ALBUMS"), Albums ("artist · year"), Playlists (name and "n SONGS", from `.m3u`/`.m3u8` files), and Folders, the card's own folders and files like a file manager (subfolders first with "n FOLDERS · n SONGS" and ›, then its files, named by file). A top folder that holds only one folder is skipped.
+- **Drilling in**: an artist, album artist or genre opens its albums; an album or playlist opens its songs; a folder opens its contents. Up to 8 levels deep.
+- **Back**: every list below the menu starts with a "‹ Back" row, and opens with the pointer on the first item under it. OK on Back returns one level, to where you were. Hold OK still goes home from anywhere.
+- **Label**: the list's name and count, e.g. ARTISTS · 30. **Hint**: OK PLAYS · HOLD OK FOR HOME on lists of songs, OK OPENS · HOLD OK FOR HOME otherwise.
+- **OK on a song** plays that list in order from that song and opens Now Playing (status ALBUM · title, PLAYLIST · name, FOLDER · name, or the list's name). OK on the song already playing just opens Now Playing.
+- The song playing is marked with an orange bar at the row's left edge.
+- **Fast spin**: in the A–Z lists (Songs, Artists, Album artists, Albums, Genres) each fast click jumps to the first item of the next letter, or back to the start of this letter and then the one before. A 30 px `acc` letter tab shows at the right of the pointer band until 700 ms after the last fast click. Letters follow the sort (a leading "The" is skipped); anything before A or outside A–Z shows as #. Other lists move 4 rows per fast click.
 - Each playlist is also a Radio station (section 8.2).
 
 ### 7.7 Settings
@@ -397,25 +406,9 @@ echo-sync could write it from a proper interface. Out of scope for the first rel
 
 ---
 
-## 9. Loudness ring
+## 9. Loudness ring (dropped)
 
-### 9.1 Data
-
-- **96 bins per track**, each one byte (0–255, the RMS loudness of that ninety-sixth of the track, scaled per track so the loudest bin is 255), plus a 12-byte bitmask of which bins have been heard.
-- Store in `/.dial/rings.bin`, a fixed-size record per library track id (108 bytes plus a check), versioned, rebuilt or remapped when the library is rebuilt. About 2.2 MB for 20,000 tracks.
-
-### 9.2 Capture
-
-- While a track plays at normal speed, accumulate the sum of squares of the output samples per bin on core 0. Write a bin when playback leaves it having heard at least 80% of it, and set its heard bit.
-- Bins passed by seeking or skipping stay unheard.
-- Write to the card at most every 10 s and on pause, track change and power-off.
-- _Decide:_ whether echo-sync may precompute every track's ring on the computer. If it does, mark those bins as heard? Default: no. The "draws in as you listen" behaviour is part of the identity.
-
-### 9.3 Drawing
-
-- **Song ring**: the 96 bins around the cover as in 7.3; smaller copies (Home readout, Radio card) use 56 or 64 bars sampled from the 96, with line width scaled down.
-- **Album ring**: sample 64 positions across the album's tracks in proportion to their lengths, leaving one bar out where a track starts. Bins never heard show as dots. No playhead.
-- Read rings only when shown (one record per visible song, up to one album's worth).
+The loudness ring (a per-song loudness shape drawn around a round cover, recorded as you listen) was built and then removed. Covers are square and Now Playing shows a plain progress bar (6.3, 7.3). Nothing is captured while playing and no rings file is written; a `/.echo/rings.bin` left by earlier test builds (4 MB) is unused and can be deleted.
 
 ---
 
@@ -428,7 +421,7 @@ Every one of these is a requirement.
 | No gapless playback | Gapless always on (EchoPod already does it). |
 | Album tracks play out of order; folders aren't alphabetical | Disc and track number from tags; natural sort for names and folders; never file system order. |
 | Titles shown after artist and album | Song title first in every list. |
-| No fast scroll or alphabet jump in long lists | Fast-spin speed-up and the alphabet scale (7.4). |
+| No fast scroll or alphabet jump in long lists | Fast-spin speed-up and the letter tab (7.4). |
 | Press counting for skip and previous; turn-to-unlock | No press counting, no unlock gesture (5.1, 7.9). |
 | No previous-track button | Turn left on Now Playing and press OK (7.3); hold vol − with the screen off. |
 | Shuffle is hidden; no shuffle by genre | Everything and genre stations on Radio (8.2). |
@@ -447,7 +440,7 @@ Not fixable in firmware: Bluetooth codecs, no balanced output, no directional cl
 
 - Settings the engine already owns stay in the engine's files: volume, equalizer, Bluetooth devices, clock, screen timeout, brightness.
 - Dial's own settings go in `/.dial/settings.bin`, versioned like the engine's save files: palette (Auto / Paper / Ink), wheel clicks, Reduce motion, typeface if more than one ships, Home source order and hidden sources (phase 2).
-- Dial's other files: `/.dial/radio/stations.bin`, `/.dial/radio/<id>.bin`, `/.dial/rings.bin`.
+- Dial's other files: `/.dial/radio/stations.bin`, `/.dial/radio/<id>.bin`.
 - Remember across power-off: the Home source, where the Shelf was, the tuned station and needle position, what was playing and where (EchoPod's resume), and the Radio live / time-shifted state.
 
 ---
@@ -455,9 +448,9 @@ Not fixable in firmware: Bluetooth codecs, no balanced output, no directional cl
 ## 12. Performance and memory
 
 - No heap. On the device, the engine plus Dial's interface must fit the static RAM budget the engine sets for the app (`ECHO_APP_RAM_BUDGET_BYTES`, 128 KB today). Dial replaces EchoPod's screens, so it gets their share, not extra. Report static RAM use in every Dial PR.
-- No per-station track lists in RAM (8.3). One ring record per visible song.
-- Redraw only what changes where you can: the band and needle on Radio, the playhead and current bar on Now Playing, the moving rows in lists. Full redraws during screen slides only.
-- Precompute what doesn't change: circle masks for round covers, the sin/cos table for the ring and selector angles, per-row arc lookups for the curved scales.
+- No per-station track lists in RAM (8.3).
+- Redraw only what changes where you can: the band and needle on Radio, the progress bar on Now Playing, the moving rows in lists. Full redraws during screen slides only.
+- Precompute what doesn't change: the sin/cos table for the selector angles, per-row arc lookups for the curved scales.
 - Input must never wait for drawing. Clicks during an animation retarget it.
 
 ---
@@ -483,10 +476,10 @@ Each milestone works in the simulator first (`neo-sim`, 240 × 320 upright, the 
 - Home with the selector, two clicks per source, springing back, the settle delay and fade, and readouts for Playing, Shelf, Settings.
 - Done when: every row of the controls table (5.2) does what it says, in the simulator and on the device.
 
-**M2: Now Playing, Shelf, track lists, Playlists** (echopod: E6; Dial: the rest)
-- Now Playing with cover, a placeholder ring (flat bars) until M4, preview, seeking.
+**M2: Now Playing, Shelf, track lists, Library** (echopod: E6; Dial: the rest)
+- Now Playing with cover, progress bar, preview, seeking.
 - Shelf with fixed pointer, album colours from the rescan, alphabet scale.
-- Album and playlist track lists, Playlists screen.
+- Album track lists, the Library (7.6).
 - Done when: a 500-album library scrolls at one album per click at full speed, the alphabet scale appears on fast spins, and every list puts the title first in tag order.
 
 **M3: Radio** (echopod: E7, E8, E9; Dial: the rest)
@@ -496,10 +489,8 @@ Each milestone works in the simulator first (`neo-sim`, 240 × 320 upright, the 
 - Home Radio readout.
 - Done when: two players with the same card and time play the same song at the same point on the same station, and passing through six stations quickly starts no decoder.
 
-**M4: Loudness rings** (echopod: E10; Dial: the rest)
-- `src/rings` with capture, storage, album shape sampling, and tests.
-- Rings on Now Playing, Home, Radio card, Shelf, track list header.
-- Done when: a first listen draws the ring in as it plays, skipped parts stay blank, and the ring survives power-off.
+**M4: Loudness rings** (dropped)
+- Built, tried on the device, then removed: round covers with rings looked rough on the Neo's screen, and capturing loudness cost CPU on every frame. Square covers and a plain progress bar replace them.
 
 **M5: Settings and the station editor** (Dial)
 - Settings rows, sleep timer, wheel clicks, palette.
@@ -551,7 +542,7 @@ Each milestone works in the simulator first (`neo-sim`, 240 × 320 upright, the 
 | Home: clicks per source | 2 |
 | Home: nudge springs back after | 400 ms |
 | Home: readout settles after / fades in over | 220 ms / 180 ms |
-| Preview returns after | 2500 ms |
+| Preview returns after | 4000 ms |
 | Preview look-ahead on a station | 5 songs |
 | Screen slide | 240 ms, cubic ease-out |
 | Easing | `1 − e^(−16·dt)` per frame |
@@ -568,7 +559,7 @@ Each milestone works in the simulator first (`neo-sim`, 240 × 320 upright, the 
 Status labels and hints are in capitals; everything else in sentence case. Use these strings as they are:
 
 - RADIO · ON AIR, RADIO · TUNING, Between stations, Static, Nearest is {station}, OK tunes in · hold OK for home, OK snaps to the nearest station
-- NOW PLAYING, PAUSED, {STATION} · LIVE, {STATION} · TIME-SHIFTED, ALBUM · {TITLE}, PLAYLIST · {NAME}, UP NEXT · {n}, PREVIOUS · {n}, OK PLAYS THIS · OR WAIT, BACK TO NOW PLAYING, FAST FORWARD, REWIND, SPEEDS UP THE LONGER YOU HOLD, FIRST LISTEN · DRAWING AS IT PLAYS
+- NOW PLAYING, PAUSED, {STATION} · LIVE, {STATION} · TIME-SHIFTED, ALBUM · {TITLE}, PLAYLIST · {NAME}, UP NEXT · {n}, PREVIOUS · {n}, OK PLAYS IT · WAIT TO GO BACK, BACK TO NOW PLAYING, FAST FORWARD, REWIND, SPEEDS UP THE LONGER YOU HOLD, FIRST LISTEN · DRAWING AS IT PLAYS
 - SHELF · A–Z · {n} ALBUMS, PLAYED {n}× · LAST {MONTH}, NEVER PLAYED
 - {n} TRACKS · {m} MIN · {FORMAT}, Playlist · in your order, OK plays from here · hold OK for home
 - PLAYLISTS · {n}, FROM .M3U FILES ON THE CARD, EACH ONE IS ALSO A RADIO STATION

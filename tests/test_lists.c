@@ -61,15 +61,28 @@ static void preview_cannot_go_before_the_first_song(void)
     NowPlaying screen = playing_with(0, 3);
     CHECK(!now_playing_turn(&screen, -1, 0));
     CHECK_EQUAL(0, screen.preview);
+    CHECK_EQUAL(-NOW_PLAYING_BUMP, screen.preview_position);
+    for (int frame = 0; frame < 60; frame++) {
+        now_playing_update(&screen, 0, motion_ease_fraction(16, false));
+    }
+    CHECK_EQUAL(0, screen.preview_position);
 }
 
-static void preview_slides_back_after_2500_ms(void)
+static void a_click_at_the_end_keeps_the_preview_open(void)
+{
+    NowPlaying screen = playing_with(0, 1);
+    CHECK(now_playing_turn(&screen, 1, 1000));
+    CHECK(!now_playing_turn(&screen, 1, 3000));
+    CHECK_EQUAL(3000u + NOW_PLAYING_PREVIEW_MS, screen.preview_until_ms);
+}
+
+static void preview_slides_back_after_4000_ms(void)
 {
     NowPlaying screen = playing_with(1, 3);
     CHECK(now_playing_turn(&screen, -1, 1000));
-    now_playing_update(&screen, 3500, MOTION_FRACTION_ONE);
+    now_playing_update(&screen, 5000, MOTION_FRACTION_ONE);
     CHECK(now_playing_previewing(&screen));
-    now_playing_update(&screen, 3501, MOTION_FRACTION_ONE);
+    now_playing_update(&screen, 5001, MOTION_FRACTION_ONE);
     CHECK(!now_playing_previewing(&screen));
     CHECK_EQUAL(0, screen.preview_position);
 }
@@ -87,15 +100,16 @@ static void seeking_speeds_up_the_longer_it_is_held(void)
 
 static void shelf_letters_come_from_the_first_letter(void)
 {
-    CHECK_EQUAL(0, shelf_letter_of("Afterglow"));
-    CHECK_EQUAL(25, shelf_letter_of("zero gravity"));
-    CHECK_EQUAL(0, shelf_letter_of("1999"));
+    CHECK_EQUAL('A', shelf_letter_of("Afterglow"));
+    CHECK_EQUAL('Z', shelf_letter_of("zero gravity"));
+    CHECK_EQUAL('#', shelf_letter_of("1999"));
 }
 
 int main(void)
 {
     CHECK_RUN(a_list_starts_on_its_selection_and_stays_inside, a_list_eases_to_its_selection,
               an_empty_list_has_nothing_to_select, preview_stops_where_the_queue_stops,
-              preview_cannot_go_before_the_first_song, preview_slides_back_after_2500_ms,
-              seeking_speeds_up_the_longer_it_is_held, shelf_letters_come_from_the_first_letter);
+              preview_cannot_go_before_the_first_song, a_click_at_the_end_keeps_the_preview_open,
+              preview_slides_back_after_4000_ms, seeking_speeds_up_the_longer_it_is_held,
+              shelf_letters_come_from_the_first_letter);
 }

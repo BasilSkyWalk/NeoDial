@@ -8,7 +8,6 @@ option(FOSIOS_BUILD_TESTS "Build the FosiOS host tests" ON)
 
 add_subdirectory(engine)
 add_subdirectory(src/radio)
-add_subdirectory(src/rings)
 add_subdirectory(src/fosios)
 
 if(FOSIOS_BUILD_TESTS AND NOT CMAKE_CROSSCOMPILING)

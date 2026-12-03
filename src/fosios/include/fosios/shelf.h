@@ -13,8 +13,7 @@
 enum {
     SHELF_WINDOW = 16,
     SHELF_WINDOW_ABOVE = 6,
-    SHELF_LETTERS_MS = 700,
-    SHELF_LETTER_COUNT = 26
+    SHELF_LETTERS_MS = 700
 };
 
 typedef struct ShelfSpine {
@@ -29,8 +28,6 @@ typedef struct Shelf {
     int window_first;
     ShelfSpine spines[SHELF_WINDOW];
     uint32_t letters_until_ms;
-    int32_t letter_position;
-    uint32_t letters_present;
 } Shelf;
 
 typedef struct ShelfLook {
@@ -45,6 +42,6 @@ void shelf_turn(Shelf *shelf, int direction, bool fast, uint32_t now_ms);
 void shelf_update(Shelf *shelf, uint32_t fraction);
 void shelf_prepare(Shelf *shelf, const Library *library, const AlbumColors *colors);
 bool shelf_selected_album(const Shelf *shelf, uint16_t *album);
-int shelf_letter_of(const char *title);
+char shelf_letter_of(const char *title);
 bool shelf_animating(const Shelf *shelf, uint32_t now_ms);
 void shelf_draw(Canvas *canvas, const Shelf *shelf, ShelfLook look);

@@ -19,7 +19,7 @@ FosiOS follows the same rules as the echopod engine it builds on.
 - No heap. Static screen instances. No mutable globals outside the composition root (`src/fosios/app.c`).
 - Each module exposes only its `include/<module>/` folder; CMake targets decide who may include what.
 - `.clang-format` (the engine's) defines formatting. Warnings are errors (the engine's `echo_options`).
-- Input timing, Radio and loudness-ring logic have unit tests in `tests/`; test names describe the behaviour.
+- Input timing and Radio logic have unit tests in `tests/`; test names describe the behaviour.
 
 ## Engine
 
