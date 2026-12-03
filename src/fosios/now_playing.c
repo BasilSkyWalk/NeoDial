@@ -163,12 +163,12 @@ static void draw_preview_text(Canvas *canvas, const NowPlaying *screen, NowPlayi
     draw_text(canvas, title, (Point){120, 246}, track->title);
     char detail[3 * CATALOG_TEXT_BYTES];
     track_detail(track, detail, sizeof detail, true);
-    DrawText line = {.font = &FONT_FOSIOS_REGULAR_11,
+    DrawText line = {.font = &FONT_FOSIOS_REGULAR_12,
                      .color = palette->mute,
                      .align = DRAW_CENTER,
                      .max_width = 216};
     draw_text(canvas, line, (Point){120, 264}, detail);
-    DrawText hint = {.font = &FONT_FOSIOS_REGULAR_10, .color = palette->acc, .align = DRAW_CENTER};
+    DrawText hint = {.font = &FONT_FOSIOS_REGULAR_11, .color = palette->acc, .align = DRAW_CENTER};
     draw_text(canvas, hint, (Point){120, 285}, "OK PLAYS THIS \xC2\xB7 OR WAIT");
 }
 
@@ -197,12 +197,12 @@ static void draw_current_text(Canvas *canvas, const NowPlaying *screen, NowPlayi
     draw_text(canvas, title, (Point){120, 246}, track->title);
     char detail[2 * CATALOG_TEXT_BYTES];
     track_detail(track, detail, sizeof detail, false);
-    DrawText line = {.font = &FONT_FOSIOS_REGULAR_11,
+    DrawText line = {.font = &FONT_FOSIOS_REGULAR_12,
                      .color = palette->mute,
                      .align = DRAW_CENTER,
                      .max_width = 216};
     draw_text(canvas, line, (Point){120, 264}, detail);
-    DrawText hint = {.font = &FONT_FOSIOS_REGULAR_10, .color = palette->acc, .align = DRAW_CENTER};
+    DrawText hint = {.font = &FONT_FOSIOS_REGULAR_11, .color = palette->acc, .align = DRAW_CENTER};
     if (screen->seeking != 0) {
         draw_text(canvas, hint, (Point){120, 283}, "SPEEDS UP THE LONGER YOU HOLD");
     } else if (look.state.ring != NULL && !ring_any_heard(look.state.ring)) {
@@ -215,11 +215,11 @@ static void draw_current_text(Canvas *canvas, const NowPlaying *screen, NowPlayi
                         ? look.state.duration_ms - look.state.position_ms
                         : 0;
     chrome_minutes_seconds(remaining + 1, left);
-    DrawText small = {.font = &FONT_FOSIOS_REGULAR_10, .color = palette->mute};
+    DrawText small = {.font = &FONT_FOSIOS_REGULAR_11, .color = palette->mute};
     draw_text(canvas, small, (Point){12, 304}, elapsed);
     small.align = DRAW_RIGHT;
     draw_text(canvas, small, (Point){228, 304}, remaining);
-    DrawText middle = {.font = &FONT_FOSIOS_REGULAR_10,
+    DrawText middle = {.font = &FONT_FOSIOS_REGULAR_11,
                        .color = look.state.playing ? palette->mute : palette->acc,
                        .align = DRAW_CENTER};
     draw_text(canvas, middle, (Point){120, 304}, look.state.playing ? look.state.format : "PAUSED");
@@ -233,7 +233,7 @@ void now_playing_draw(Canvas *canvas, const NowPlaying *screen, NowPlayingLook l
     chrome_status(canvas, look.palette, label, look.battery_percent);
     if (!has_track(screen, 0)) {
         DrawText empty = {
-            .font = &FONT_FOSIOS_REGULAR_11, .color = look.palette->mute, .align = DRAW_CENTER};
+            .font = &FONT_FOSIOS_REGULAR_12, .color = look.palette->mute, .align = DRAW_CENTER};
         draw_text(canvas, empty, (Point){120, 160}, "Nothing playing");
         return;
     }

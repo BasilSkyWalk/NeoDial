@@ -175,7 +175,7 @@ static void draw_heading(Canvas *canvas, const Station *station, uint32_t clarit
         StringBuilder builder = string_builder_make(description, sizeof description);
         string_builder_append(&builder, "Between stations");
     }
-    DrawText line = {.font = &FONT_FOSIOS_REGULAR_11, .color = palette->mute, .max_width = 216};
+    DrawText line = {.font = &FONT_FOSIOS_REGULAR_12, .color = palette->mute, .max_width = 216};
     draw_text(canvas, line, (Point){12, 84}, description);
 }
 
@@ -210,10 +210,10 @@ static void draw_names(Canvas *canvas, const Tuner *tuner, int nearest, uint32_t
         const Station *station = band_station(look.band, index);
         bool on = index == nearest && clarity > TUNER_NAMED;
         Color color = on ? palette->ink : palette->mute;
-        DrawText name = {.font = &FONT_FOSIOS_REGULAR_10, .color = color, .align = DRAW_CENTER};
+        DrawText name = {.font = &FONT_FOSIOS_REGULAR_11, .color = color, .align = DRAW_CENTER};
         draw_text(canvas, name, (Point){x, NAMES_Y}, station->name);
         if (station->mine) {
-            int half = text_width(&FONT_FOSIOS_REGULAR_10, station->name) / 2;
+            int half = text_width(&FONT_FOSIOS_REGULAR_11, station->name) / 2;
             canvas_fill_rect(canvas, (Rect){x - half - 8, NAMES_Y - 7, 4, 4}, color);
         }
     }
@@ -228,7 +228,7 @@ static void draw_needle(Canvas *canvas, const Palette *palette)
 static void draw_neighbours(Canvas *canvas, int nearest, TunerLook look)
 {
     DrawText side = {
-        .font = &FONT_FOSIOS_REGULAR_10, .color = look.palette->mute, .max_width = 104};
+        .font = &FONT_FOSIOS_REGULAR_11, .color = look.palette->mute, .max_width = 104};
     char text[STATIONS_NAME_BYTES + 4];
     const Station *before = band_station(look.band, nearest - 1);
     if (before != NULL) {
@@ -308,7 +308,7 @@ static void draw_card(Canvas *canvas, const Station *station, uint32_t clarity, 
         draw_card_ring(canvas, song, clarity, look);
     }
     DrawText title = {.font = &FONT_FOSIOS_MEDIUM_15, .color = palette->ink, .max_width = 146};
-    DrawText detail = {.font = &FONT_FOSIOS_REGULAR_11, .color = palette->mute, .max_width = 146};
+    DrawText detail = {.font = &FONT_FOSIOS_REGULAR_12, .color = palette->mute, .max_width = 146};
     char line[2 * TUNER_TEXT_BYTES];
     StringBuilder builder = string_builder_make(line, sizeof line);
     if (clarity < TUNER_STATIC || !known) {
@@ -352,7 +352,7 @@ static void draw_arc_ticks(Canvas *canvas, const Tuner *tuner, const Palette *pa
 static void draw_empty(Canvas *canvas, TunerLook look)
 {
     DrawText style = {
-        .font = &FONT_FOSIOS_REGULAR_11, .color = look.palette->mute, .align = DRAW_CENTER};
+        .font = &FONT_FOSIOS_REGULAR_12, .color = look.palette->mute, .align = DRAW_CENTER};
     draw_text(canvas, style, (Point){120, 150}, "No stations yet");
     draw_text(canvas, style, (Point){120, 168}, "A station needs an hour of music");
 }
@@ -381,7 +381,7 @@ void tuner_draw(Canvas *canvas, const Tuner *tuner, TunerLook look)
     TunerLook card = look;
     card.song = song != NULL && song->station == nearest ? song : NULL;
     draw_card(canvas, station, clarity, card);
-    DrawText hint = {.font = &FONT_FOSIOS_REGULAR_10, .color = palette->mute, .align = DRAW_CENTER};
+    DrawText hint = {.font = &FONT_FOSIOS_REGULAR_11, .color = palette->mute, .align = DRAW_CENTER};
     draw_text(canvas, hint, (Point){120, 262},
               clarity > TUNER_ON_AIR ? "OK TUNES IN \xC2\xB7 HOLD OK FOR HOME"
                                      : "OK SNAPS TO THE NEAREST STATION");

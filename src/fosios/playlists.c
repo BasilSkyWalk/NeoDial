@@ -121,7 +121,7 @@ static void draw_row(Canvas *canvas, const Playlists *screen, int index, const P
     string_builder_append(&builder, " SONGS \xC2\xB7 ");
     string_builder_append_unsigned(&builder, row->minutes);
     string_builder_append(&builder, " MIN");
-    DrawText small = {.font = &FONT_FOSIOS_REGULAR_10,
+    DrawText small = {.font = &FONT_FOSIOS_REGULAR_11,
                       .color = on ? palette->sel_mute : palette->mute};
     draw_text(canvas, small, (Point){28, top + 36}, detail);
 }
@@ -142,7 +142,7 @@ void playlists_draw(Canvas *canvas, const Playlists *screen, const Palette *pale
         draw_row(&rows, screen, index, palette);
     }
     draw_pointer_right(canvas, (Point){7, BAND_Y + 22}, 7, palette->acc);
-    DrawText note = {.font = &FONT_FOSIOS_REGULAR_10, .color = palette->mute, .align = DRAW_CENTER};
+    DrawText note = {.font = &FONT_FOSIOS_REGULAR_11, .color = palette->mute, .align = DRAW_CENTER};
     draw_text(canvas, note, (Point){SCREEN_WIDTH / 2, 292}, "FROM .M3U FILES ON THE CARD");
     draw_text(canvas, note, (Point){SCREEN_WIDTH / 2, 306}, "OK OPENS \xC2\xB7 HOLD OK FOR HOME");
 }

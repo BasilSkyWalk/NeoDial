@@ -173,12 +173,12 @@ static void uppercase(const char *text, char *out, size_t capacity)
 static void draw_closed(Canvas *canvas, const ShelfSpine *spine, int top, uint8_t alpha)
 {
     Color ink = draw_fade(spine->color, text_on(spine->color), alpha);
-    DrawText title = {.font = &FONT_FOSIOS_REGULAR_11, .color = ink, .max_width = 124};
+    DrawText title = {.font = &FONT_FOSIOS_REGULAR_12, .color = ink, .max_width = 124};
     draw_text(canvas, title, (Point){TEXT_LEFT, top + 15}, spine->album.title);
     char artist[CATALOG_TEXT_BYTES];
     uppercase(spine->album.artist, artist, sizeof artist);
     DrawText right = {
-        .font = &FONT_FOSIOS_REGULAR_10, .color = ink, .align = DRAW_RIGHT, .max_width = 90};
+        .font = &FONT_FOSIOS_REGULAR_11, .color = ink, .align = DRAW_RIGHT, .max_width = 90};
     draw_text(canvas, right, (Point){230, top + 15}, artist);
 }
 
@@ -244,7 +244,7 @@ static void draw_open(Canvas *canvas, const ShelfSpine *spine, int top, ShelfLoo
     }
     char detail[CATALOG_TEXT_BYTES];
     catalog_join(detail, sizeof detail, spine->album.artist, year);
-    DrawText line = {.font = &FONT_FOSIOS_REGULAR_11,
+    DrawText line = {.font = &FONT_FOSIOS_REGULAR_12,
                      .color = draw_fade(palette->sel_bg, palette->sel_mute, alpha),
                      .align = DRAW_CENTER,
                      .max_width = 220};

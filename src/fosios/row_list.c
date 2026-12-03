@@ -96,7 +96,7 @@ static void draw_tall_row(Canvas *canvas, const RowList *screen, int index, cons
     bool detailed = row->detail[0] != '\0';
     draw_text(canvas, title, (Point){16, detailed ? top + 20 : top + 27}, row->title);
     if (detailed) {
-        DrawText detail = {.font = &FONT_FOSIOS_REGULAR_10,
+        DrawText detail = {.font = &FONT_FOSIOS_REGULAR_11,
                            .color = row->marked ? palette->acc
                                                 : (on ? palette->sel_mute : palette->mute),
                            .max_width = 200};
@@ -149,7 +149,7 @@ void row_list_draw(Canvas *canvas, const RowList *screen, RowListLook look)
     if (screen->list.count > 0) {
         draw_pointer_right(canvas, (Point){7, band_y + band_height / 2}, 7, palette->acc);
     }
-    DrawText note = {.font = &FONT_FOSIOS_REGULAR_10, .color = palette->mute, .align = DRAW_CENTER};
+    DrawText note = {.font = &FONT_FOSIOS_REGULAR_11, .color = palette->mute, .align = DRAW_CENTER};
     if (look.note != NULL) {
         draw_text(canvas, note, (Point){SCREEN_WIDTH / 2, 292}, look.note);
     }

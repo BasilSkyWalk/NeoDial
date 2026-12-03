@@ -47,7 +47,7 @@ static void battery(Canvas *canvas, const Palette *palette, int percent)
 
 void chrome_status(Canvas *canvas, const Palette *palette, const char *label, int battery_percent)
 {
-    DrawText style = {.font = &FONT_FOSIOS_REGULAR_10, .color = palette->mute, .max_width = 182};
+    DrawText style = {.font = &FONT_FOSIOS_REGULAR_11, .color = palette->mute, .max_width = 182};
     draw_text(canvas, style, (Point){12, STATUS_BASELINE}, label);
     battery(canvas, palette, battery_percent);
 }
@@ -55,25 +55,25 @@ void chrome_status(Canvas *canvas, const Palette *palette, const char *label, in
 void chrome_clock_status(Canvas *canvas, const Palette *palette, const char *clock,
                          int battery_percent)
 {
-    DrawText style = {.font = &FONT_FOSIOS_REGULAR_10, .color = palette->ink};
+    DrawText style = {.font = &FONT_FOSIOS_REGULAR_11, .color = palette->ink};
     draw_text(canvas, style, (Point){12, STATUS_BASELINE}, clock);
     battery(canvas, palette, battery_percent);
 }
 
 void chrome_toast(Canvas *canvas, const Palette *palette, const char *text)
 {
-    int width = text_width(&FONT_FOSIOS_REGULAR_11, text) + 2 * TOAST_PADDING;
+    int width = text_width(&FONT_FOSIOS_REGULAR_12, text) + 2 * TOAST_PADDING;
     Rect pill = {(SCREEN_WIDTH - width) / 2, TOAST_TOP, width, TOAST_HEIGHT};
     draw_pill(canvas, pill, palette->sel_bg);
     DrawText style = {
-        .font = &FONT_FOSIOS_REGULAR_11, .color = palette->sel_ink, .align = DRAW_CENTER};
+        .font = &FONT_FOSIOS_REGULAR_12, .color = palette->sel_ink, .align = DRAW_CENTER};
     draw_text(canvas, style, (Point){SCREEN_WIDTH / 2, TOAST_TOP + 16}, text);
 }
 
 void chrome_volume(Canvas *canvas, const Palette *palette, int level, int most)
 {
     draw_pill(canvas, (Rect){40, VOLUME_TOP, 160, 24}, palette->sel_bg);
-    DrawText style = {.font = &FONT_FOSIOS_REGULAR_10, .color = palette->sel_ink};
+    DrawText style = {.font = &FONT_FOSIOS_REGULAR_11, .color = palette->sel_ink};
     draw_text(canvas, style, (Point){54, VOLUME_TOP + 16}, "VOL");
     canvas_fill_rect(canvas, (Rect){84, VOLUME_TOP + 11, 100, 3}, palette->sel_mute);
     int filled = most > 0 ? level * 100 / most : 0;
@@ -87,7 +87,7 @@ void chrome_placeholder(Canvas *canvas, const Palette *palette, const char *labe
     chrome_status(canvas, palette, label, battery_percent);
     DrawText title = {.font = &FONT_FOSIOS_MEDIUM_15, .color = palette->ink, .align = DRAW_CENTER};
     draw_text(canvas, title, (Point){SCREEN_WIDTH / 2, 160}, NOT_BUILT);
-    DrawText hint = {.font = &FONT_FOSIOS_REGULAR_10, .color = palette->mute, .align = DRAW_CENTER};
+    DrawText hint = {.font = &FONT_FOSIOS_REGULAR_11, .color = palette->mute, .align = DRAW_CENTER};
     draw_text(canvas, hint, (Point){SCREEN_WIDTH / 2, HINT_BASELINE}, HOLD_FOR_HOME);
 }
 
@@ -99,7 +99,7 @@ void chrome_progress(Canvas *canvas, const Palette *palette, const char *title, 
         .font = &FONT_FOSIOS_MEDIUM_15, .color = palette->ink, .align = DRAW_CENTER};
     draw_text(canvas, heading, (Point){SCREEN_WIDTH / 2, 160}, title);
     DrawText count = {
-        .font = &FONT_FOSIOS_REGULAR_10, .color = palette->mute, .align = DRAW_CENTER};
+        .font = &FONT_FOSIOS_REGULAR_11, .color = palette->mute, .align = DRAW_CENTER};
     draw_text(canvas, count, (Point){SCREEN_WIDTH / 2, 182}, detail);
 }
 
@@ -117,7 +117,7 @@ void chrome_splash(Canvas *canvas, const Palette *palette, const char *caption,
               palette->acc);
     DrawText name = {.font = &FONT_FOSIOS_MEDIUM_24, .color = palette->ink, .align = DRAW_CENTER};
     draw_text(canvas, name, (Point){SCREEN_WIDTH / 2, SPLASH_NAME_BASELINE}, CHROME_PRODUCT_NAME);
-    DrawText note = {.font = &FONT_FOSIOS_REGULAR_10, .color = palette->mute, .align = DRAW_CENTER};
+    DrawText note = {.font = &FONT_FOSIOS_REGULAR_11, .color = palette->mute, .align = DRAW_CENTER};
     draw_text(canvas, note, (Point){SCREEN_WIDTH / 2, SPLASH_CAPTION_BASELINE}, caption);
 }
 

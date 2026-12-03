@@ -139,7 +139,7 @@ static void draw_row(Canvas *canvas, const TrackList *list, int index, TrackList
     char length[12];
     number_text(number, index + 1);
     chrome_minutes_seconds(length, track->duration_ms);
-    DrawText small = {.font = &FONT_FOSIOS_REGULAR_10,
+    DrawText small = {.font = &FONT_FOSIOS_REGULAR_11,
                       .color = on ? palette->sel_mute : palette->mute};
     draw_text(canvas, small, (Point){14, top + 23}, number);
     DrawText title = {.font = &FONT_INTER_REGULAR_12,
@@ -159,9 +159,9 @@ static void draw_header(Canvas *canvas, const TrackList *list, TrackListLook loo
     cover_draw(canvas, look.cover, (Point){36, 66}, 22, palette->bg);
     DrawText title = {.font = &FONT_FOSIOS_MEDIUM_15, .color = palette->ink, .max_width = 150};
     draw_text(canvas, title, (Point){74, 60}, list->title);
-    DrawText detail = {.font = &FONT_FOSIOS_REGULAR_11, .color = palette->mute, .max_width = 150};
+    DrawText detail = {.font = &FONT_FOSIOS_REGULAR_12, .color = palette->mute, .max_width = 150};
     draw_text(canvas, detail, (Point){74, 76}, list->detail);
-    DrawText summary = {.font = &FONT_FOSIOS_REGULAR_10, .color = palette->mute, .max_width = 150};
+    DrawText summary = {.font = &FONT_FOSIOS_REGULAR_11, .color = palette->mute, .max_width = 150};
     draw_text(canvas, summary, (Point){74, 91}, list->summary);
 }
 
@@ -182,7 +182,6 @@ void tracklist_draw(Canvas *canvas, const TrackList *list, TrackListLook look)
         draw_row(&rows, list, index, look);
     }
     draw_pointer_right(canvas, (Point){7, BAND_Y + 18}, 7, palette->acc);
-    DrawText hint = {.font = &FONT_FOSIOS_REGULAR_10, .color = palette->mute, .align = DRAW_CENTER};
-    draw_text(canvas, hint, (Point){SCREEN_WIDTH / 2, 306},
-              "OK PLAYS FROM HERE \xC2\xB7 HOLD OK FOR HOME");
+    DrawText hint = {.font = &FONT_FOSIOS_REGULAR_11, .color = palette->mute, .align = DRAW_CENTER};
+    draw_text(canvas, hint, (Point){SCREEN_WIDTH / 2, 306}, "OK PLAYS \xC2\xB7 HOLD OK FOR HOME");
 }

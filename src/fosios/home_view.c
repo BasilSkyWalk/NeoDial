@@ -58,7 +58,7 @@ static void text(const Readout *readout, DrawText style, Point baseline, const c
 static void label(const Readout *readout, const char *value)
 {
     DrawText style = {
-        .font = &FONT_FOSIOS_REGULAR_10, .color = readout->view->palette->mute, .max_width = 208};
+        .font = &FONT_FOSIOS_REGULAR_11, .color = readout->view->palette->mute, .max_width = 208};
     text(readout, style, (Point){LABEL_X, LABEL_BASELINE}, value);
 }
 
@@ -78,7 +78,7 @@ static void playing_readout(const Readout *readout)
     cover(readout, playing->art, (Point){50, 98}, 28);
     DrawText title = {.font = &FONT_FOSIOS_MEDIUM_15, .color = palette->ink, .max_width = 124};
     text(readout, title, (Point){100, 90}, playing->title);
-    DrawText detail = {.font = &FONT_FOSIOS_REGULAR_11, .color = palette->mute, .max_width = 124};
+    DrawText detail = {.font = &FONT_FOSIOS_REGULAR_12, .color = palette->mute, .max_width = 124};
     text(readout, detail, (Point){100, 107}, playing->detail);
     char elapsed[12];
     char length[12];
@@ -89,7 +89,7 @@ static void playing_readout(const Readout *readout)
     string_builder_append(&builder, elapsed);
     string_builder_append(&builder, " / ");
     string_builder_append(&builder, length);
-    DrawText small = {.font = &FONT_FOSIOS_REGULAR_10, .color = palette->mute};
+    DrawText small = {.font = &FONT_FOSIOS_REGULAR_11, .color = palette->mute};
     text(readout, small, (Point){100, 126}, times);
     text(readout, small, (Point){100, 140}, playing->format);
 }
@@ -118,14 +118,14 @@ static void shelf_readout(const Readout *readout)
     string_builder_append(&builder, " ALBUMS \xC2\xB7 A\xE2\x80\x93Z");
     label(readout, heading);
     if (shelf->albums == 0) {
-        DrawText empty = {.font = &FONT_FOSIOS_REGULAR_11, .color = palette->mute};
+        DrawText empty = {.font = &FONT_FOSIOS_REGULAR_12, .color = palette->mute};
         text(readout, empty, (Point){16, 90}, "No albums on the card yet");
         return;
     }
     cover(readout, shelf->art, (Point){46, 90}, 23);
     DrawText title = {.font = &FONT_FOSIOS_MEDIUM_15, .color = palette->ink, .max_width = 136};
     text(readout, title, (Point){88, 84}, shelf->title);
-    DrawText detail = {.font = &FONT_FOSIOS_REGULAR_11, .color = palette->mute, .max_width = 136};
+    DrawText detail = {.font = &FONT_FOSIOS_REGULAR_12, .color = palette->mute, .max_width = 136};
     text(readout, detail, (Point){88, 101}, shelf->detail);
     shelf_strip(readout, shelf);
 }
@@ -167,7 +167,7 @@ static void playlist_row(const Readout *readout, const PlaylistRow *row, int ind
     string_builder_append(&builder, " SONGS \xC2\xB7 ");
     string_builder_append_unsigned(&builder, row->minutes);
     string_builder_append(&builder, " MIN");
-    DrawText small = {.font = &FONT_FOSIOS_REGULAR_10, .color = palette->mute};
+    DrawText small = {.font = &FONT_FOSIOS_REGULAR_11, .color = palette->mute};
     text(readout, small, (Point){28, baseline + 12}, detail);
 }
 
@@ -184,7 +184,7 @@ static void playlists_readout(const Readout *readout)
             playlist_row(readout, &playlists->rows[index], index);
         }
     }
-    DrawText note = {.font = &FONT_FOSIOS_REGULAR_10, .color = readout->view->palette->mute};
+    DrawText note = {.font = &FONT_FOSIOS_REGULAR_11, .color = readout->view->palette->mute};
     text(readout, note, (Point){16, 180}, "EACH ONE IS ALSO A RADIO STATION");
 }
 
@@ -202,7 +202,7 @@ static void radio_band(const Readout *readout, const HomeRadio *radio, int neare
                          (Rect){120 + step * RADIO_PIXELS, RADIO_BAND_Y - height, 1, height},
                          color);
     }
-    DrawText name = {.font = &FONT_FOSIOS_REGULAR_10, .color = palette->mute, .align = DRAW_CENTER};
+    DrawText name = {.font = &FONT_FOSIOS_REGULAR_11, .color = palette->mute, .align = DRAW_CENTER};
     for (int index = 0; index < radio->band.count; index++) {
         int32_t away = band_station_position(index) - centre * BAND_ONE;
         int x = 120 + (int)(away * RADIO_PIXELS / BAND_ONE);
@@ -221,7 +221,7 @@ static void radio_readout(const Readout *readout)
     const Palette *palette = readout->view->palette;
     if (radio->band.count == 0) {
         label(readout, "RADIO");
-        DrawText note = {.font = &FONT_FOSIOS_REGULAR_11, .color = palette->mute};
+        DrawText note = {.font = &FONT_FOSIOS_REGULAR_12, .color = palette->mute};
         text(readout, note, (Point){16, 90}, "A station needs an hour of music");
         return;
     }
@@ -230,7 +230,7 @@ static void radio_readout(const Readout *readout)
     const Station *station = &radio->band.stations->list[radio->band.list[nearest]];
     DrawText title = {.font = &FONT_FOSIOS_MEDIUM_24, .color = palette->ink, .max_width = 208};
     text(readout, title, (Point){16, 80}, station->name);
-    DrawText detail = {.font = &FONT_FOSIOS_REGULAR_11, .color = palette->mute, .max_width = 208};
+    DrawText detail = {.font = &FONT_FOSIOS_REGULAR_12, .color = palette->mute, .max_width = 208};
     text(readout, detail, (Point){16, 99}, radio->song);
     radio_band(readout, radio, nearest);
 }
@@ -253,7 +253,7 @@ static void spoken_text(const Readout *readout, const HomeSpoken *spoken, int x)
     DrawText title = {.font = &FONT_FOSIOS_MEDIUM_15, .color = palette->ink, .max_width = 224 - x};
     text(readout, title, (Point){x, 80}, spoken->title);
     DrawText detail = {
-        .font = &FONT_FOSIOS_REGULAR_10, .color = palette->acc, .max_width = 224 - x};
+        .font = &FONT_FOSIOS_REGULAR_11, .color = palette->acc, .max_width = 224 - x};
     text(readout, detail, (Point){x, 97}, spoken->detail);
 }
 
@@ -292,7 +292,7 @@ static void plain_readout(const Readout *readout, HomeSource source)
                                    value >= 'a' && value <= 'z' ? (char)(value - 32) : value);
     }
     label(readout, heading);
-    DrawText note = {.font = &FONT_FOSIOS_REGULAR_11, .color = readout->view->palette->mute};
+    DrawText note = {.font = &FONT_FOSIOS_REGULAR_12, .color = readout->view->palette->mute};
     text(readout, note, (Point){16, 90}, "Coming in a later update");
 }
 
