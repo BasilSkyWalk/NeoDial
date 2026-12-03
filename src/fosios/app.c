@@ -38,6 +38,7 @@
 #include "fosios/station_player.h"
 #include "fosios/tracklist.h"
 #include "fosios/tuner.h"
+#include "gfx/frame_diff.h"
 #include "gfx/strip_renderer.h"
 #include "hal/audio.h"
 #include "hal/clock.h"
@@ -53,7 +54,10 @@
 enum {
     SCREEN_WIDTH = HAL_DISPLAY_SHORT_SIDE,
     SCREEN_HEIGHT = HAL_DISPLAY_LONG_SIDE,
-    STRIP_HEIGHT = 16,
+    STRIP_HEIGHT = 32,
+    SEND_ROWS = 4,
+    SCREEN_ON_CLOCK_MHZ = 200,
+    IDLE_CLOCK_MHZ = 96,
     INFO_REFRESH_MS = 500,
     STACK_DEPTH = 5,
     HOME_PLAYING_SLOT = 8,
@@ -172,6 +176,8 @@ static FosiosApp app;
 static StationTotals station_totals;
 static bool stations_stale;
 static Color strip_pixels[SCREEN_WIDTH * STRIP_HEIGHT];
+static uint32_t row_hashes[SCREEN_HEIGHT];
+static FrameDiff frame_diff;
 
 static void start_up(void);
 
@@ -974,12 +980,26 @@ static void remember(void)
     spoken_store_flush(&app.spoken, playback(), app.now_ms);
 }
 
+static void use_wanted_clock(void)
+{
+    hal_audio_allow_slow_clock(!app.display_on);
+    if (!hal_audio_status().idle) {
+        return;
+    }
+    uint32_t wanted = app.display_on ? SCREEN_ON_CLOCK_MHZ : IDLE_CLOCK_MHZ;
+    if (hal_system_clock_mhz() != wanted) {
+        hal_system_set_clock_mhz(wanted);
+    }
+}
+
 static void set_display(bool on)
 {
     app.display_on = on;
     hal_display_set_power(on);
     app.lit = on;
+    use_wanted_clock();
     if (on) {
+        frame_diff_forget(&frame_diff);
         app.depth = 1;
         app.now_playing.seeking = 0;
         app.slide.active = false;
@@ -1382,7 +1402,18 @@ static void draw_frame(void *context, Canvas *canvas)
 static void write_strip(void *context, Rect area, const Color *pixels)
 {
     (void)context;
-    hal_display_write(area.x, area.y, area.width, area.height, pixels);
+    Rect changed;
+    hal_audio_service();
+    if (!frame_diff_changed(&frame_diff, area, pixels, &changed)) {
+        return;
+    }
+    const Color *first_row = pixels + (size_t)(changed.y - area.y) * (size_t)area.width;
+    for (int sent = 0; sent < changed.height; sent += SEND_ROWS) {
+        int rows = changed.height - sent < SEND_ROWS ? changed.height - sent : SEND_ROWS;
+        hal_display_write(changed.x, changed.y + sent, changed.width, rows,
+                          first_row + (size_t)sent * (size_t)area.width);
+        hal_audio_service();
+    }
 }
 
 static void render_with(FrameDrawer drawer)
@@ -1845,6 +1876,7 @@ ECHO_STARTUP_CODE static void start_up(void)
     app = (FosiosApp){.palette = palette_of(PALETTE_PAPER), .now_ms = now_ms, .dirty = true};
     app.last_frame_ms = now_ms;
     app.last_activity_ms = now_ms;
+    frame_diff_init(&frame_diff, row_hashes, SCREEN_HEIGHT);
     app.display_on = true;
     app.depth = 1;
     app.stack[0] = SCREEN_HOME;
@@ -1891,6 +1923,7 @@ void app_step(void)
     uint32_t elapsed = app.now_ms - app.last_frame_ms;
     app.last_frame_ms = app.now_ms;
     player_update(&app.player, app.now_ms);
+    use_wanted_clock();
     clock_store_step(&app.clock, app.now_ms);
     follow_history();
     follow_rings();
