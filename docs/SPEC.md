@@ -229,7 +229,7 @@ Home is the root. Every other screen is pushed from Home or from a screen above 
   - Playing appears only when a track is loaded.
   - Playlists, Books and Podcasts appear only when the card has some.
   - _Decide (phase 2):_ let people hide and reorder sources from Settings.
-- **Two clicks per source.** A single click nudges the scale 30% of the way and springs back after 400 ms without another click. The second click in the same direction moves to the next source. The selector stops at the ends; it doesn't wrap.
+- **Two clicks per source.** A single click nudges the scale 30% of the way and rests there, still on its source (OK opens it); a click back returns it. The second click in the same direction moves to the next source. The selector stops at the ends; it doesn't wrap.
 - **Readout** (top half, y 28–160) for the source under the pointer:
 
   | Source | Readout |

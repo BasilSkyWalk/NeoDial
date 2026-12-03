@@ -81,7 +81,13 @@ static void move_selection(Home *home, int direction)
 
 void home_turn(Home *home, int direction, uint32_t now_ms)
 {
-    home->nudge += direction > 0 ? 1 : -1;
+    int step = direction > 0 ? 1 : -1;
+    int next = home_index_of(home, home->selected) + step;
+    if (next < 0 || next >= home->sources.count) {
+        home->nudge = 0;
+        return;
+    }
+    home->nudge += step;
     home->last_click_ms = now_ms;
     if (home->nudge >= HOME_CLICKS_PER_SOURCE || home->nudge <= -HOME_CLICKS_PER_SOURCE) {
         move_selection(home, home->nudge > 0 ? 1 : -1);
@@ -92,9 +98,6 @@ void home_turn(Home *home, int direction, uint32_t now_ms)
 void home_update(Home *home, uint32_t now_ms, uint32_t fraction)
 {
     uint32_t quiet = now_ms - home->last_click_ms;
-    if (home->nudge != 0 && quiet > HOME_SPRING_BACK_MS) {
-        home->nudge = 0;
-    }
     if (home->selected != home->readout && quiet > HOME_SETTLE_MS) {
         home->readout = home->selected;
         home->readout_since_ms = now_ms;

@@ -1510,8 +1510,8 @@ static bool animating(void)
         lists_moving =
             lists_moving || lists[index]->position != lists[index]->selected * MOTION_ONE;
     }
-    return app.intro || app.slide.active || app.home.position != rest || app.home.nudge != 0 ||
-           lists_moving || shelf_animating(&app.shelf, app.now_ms) ||
+    return app.intro || app.slide.active || app.home.position != rest || lists_moving ||
+           shelf_animating(&app.shelf, app.now_ms) ||
            now_playing_animating(&app.now_playing, app.now_ms) ||
            (top() == SCREEN_RADIO &&
             (tuner_animating(&app.tuner) || tuner_clarity(&app.tuner) < BAND_ONE)) ||
