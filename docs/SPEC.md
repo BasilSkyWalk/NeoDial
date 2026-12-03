@@ -4,7 +4,7 @@ Working name: **Dial**. A replacement firmware for the Fosi Audio DAP Neo, built
 
 Hand this file and `dial-prototype.html` to the implementing session together. Put them in the Dial repo as `docs/SPEC.md` and `docs/prototype.html`.
 
-Dial lives in **its own repo** and uses **echopod as its engine**, pinned as a git submodule. Engine and hardware work goes into echopod first; Dial's product work goes into the Dial repo. Section 3 says exactly what goes where.
+Dial lives in **its own repo** and uses **echopod as its engine**. Since 2026-12-03 the engine is a private copy in `engine/` (a git subtree of the `engine-line` branch), so FosiOS's hooks stay out of the public echopod repo until launch; general fixes still go into echopod first (`docs/CONTRIBUTING.md`). Section 3 says what goes where; read "submodule" there as this private copy.
 
 ---
 

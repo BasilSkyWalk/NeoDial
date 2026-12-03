@@ -2,7 +2,7 @@
 
 Replacement firmware for the Fosi DAP Neo, designed around the Neo's turning wheel. A fixed orange pointer stays put and the content moves one step per click under it; turning only looks, pressing OK acts.
 
-FosiOS is an interface on top of the [EchoPod](https://github.com/BasilSkyWalk/echopod) engine, which lives in `engine/` as a git submodule pinned to a commit. Engine and hardware changes go into echopod first; FosiOS moves its pin forward.
+FosiOS is an interface on top of the [EchoPod](https://github.com/BasilSkyWalk/echopod) engine, which lives in `engine/` as a private copy (a git subtree of this repository's `engine-line` branch). General engine fixes go into echopod first; FosiOS-only hooks stay on `engine-line`. See `docs/CONTRIBUTING.md`.
 
 - `docs/SPEC.md`: the product spec (written under the working name "Dial"). It decides behaviour.
 - `docs/prototype.html`: the interactive prototype. It decides look and feel; open it in a browser.
@@ -20,7 +20,7 @@ Fonts: `tools/build_fonts.py` renders FosiOS's Inter sizes from `assets/fonts.js
 Clone with the engine:
 
 ```
-git clone --recurse-submodules https://github.com/BasilSkyWalk/FosiOS.git
+git clone https://github.com/BasilSkyWalk/FosiOS.git
 ```
 
 Simulator (240 × 320; the mouse wheel or arrow keys turn the wheel, Enter is OK, +/− volume, P power) and tests:
@@ -46,7 +46,7 @@ Code rules, the engine-first rule and commit style are in `docs/CONTRIBUTING.md`
 ## Layout
 
 ```
-engine/        echopod (submodule, pinned)
+engine/        echopod, private copy (subtree of engine-line)
 src/fosios/    the interface: implements the engine's app/app.h
 tests/         host tests
 docs/          spec and prototype
