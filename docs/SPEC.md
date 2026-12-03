@@ -280,8 +280,8 @@ Home is the root. Every other screen is pushed from Home or from a screen above 
 ### 7.4 Shelf
 
 - All albums, A–Z, as horizontal spines 22 px tall with 2 px gaps, each in its album colour, title left (11 px) and artist right in small capitals.
-- **Fixed stage**: a dark band from y 50 to y 226 always shows the selected album as an open CD case (its cover, lit and slightly turned, with a reflection on dark bands), title (15 px) and "artist · year". It never moves or resizes. Each click changes the case at once; while the list is still easing, the case turns a little further, up to a third, and settles back.
-- The other albums are closed case spines: one above the stage and four below. They slide one spine (24 px) per click, flowing into the stage from one side and out of it on the other. Orange triangle at the left edge. At the ends, empty space shows above the first or below the last album.
+- **Fixed stage**: a dark band from just under the status bar (y 26) to y 202 always shows the selected album as an open CD case (its cover, lit and slightly turned, with a reflection on dark bands), title (15 px) and "artist · year". It never moves or resizes. Each click changes the case at once; while the list is still easing, the case turns a little further, up to a third, and settles back.
+- The albums after it are closed case spines below the stage, five in view. They slide one spine (24 px) per click: turning forward, the next spine slides up into the stage; turning back, the album leaving the stage slides down out of it. Nothing shows above the stage. Orange triangle at the left edge. Past the last album, empty space shows below it.
 - **Fast spin** shows a letter tab: a 30 px `acc` circle left of the case with the selected album's first letter (# for titles that don't start with a letter). It disappears 700 ms after the last fast click.
 - **OK** opens the album's track list.
 - Home remembers where you left the Shelf.

@@ -9,7 +9,7 @@
 
 enum {
     SCREEN_WIDTH = 240,
-    POINTER_Y = 50,
+    POINTER_Y = 26,
     SPINE = 22,
     PITCH = 24,
     OPENING = 154,
@@ -230,21 +230,15 @@ static void draw_spine(Canvas *canvas, const Shelf *shelf, int index)
         return;
     }
     int32_t distance = pointer_list_offset(&shelf->list, index);
-    int top;
-    Rect room;
-    if (distance < 0) {
-        top = POINTER_Y + (int)(distance * PITCH / MOTION_ONE);
-        room = (Rect){0, TOP, SCREEN_WIDTH, POINTER_Y - TOP};
-    } else if (distance > 0) {
-        top = STAGE_BOTTOM + (int)((distance - MOTION_ONE) * PITCH / MOTION_ONE);
-        room = (Rect){0, STAGE_BOTTOM, SCREEN_WIDTH, BOTTOM - STAGE_BOTTOM};
-    } else {
+    if (distance <= 0) {
         return;
     }
-    if (top > BOTTOM || top + SPINE < TOP) {
+    int top = STAGE_BOTTOM + (int)((distance - MOTION_ONE) * PITCH / MOTION_ONE);
+    if (top > BOTTOM) {
         return;
     }
-    Canvas clipped = canvas_clipped(canvas, room);
+    Canvas clipped =
+        canvas_clipped(canvas, (Rect){0, STAGE_BOTTOM, SCREEN_WIDTH, BOTTOM - STAGE_BOTTOM});
     draw_case_spine(&clipped, spine->color, top, SPINE);
     draw_closed(&clipped, spine, top);
 }
