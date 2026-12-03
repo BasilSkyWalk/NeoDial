@@ -170,7 +170,7 @@ _Decide:_ holding a volume button does three jobs depending on context (seek, sk
 
 - A click that arrives when at least 5 clicks have happened in the last 350 ms is **fast**.
 - On Radio and the Shelf, a fast click moves 2 steps.
-- On the Shelf, fast clicks show the alphabet scale for 700 ms after the last fast click (section 7.4).
+- On the Shelf, fast clicks show the letter tab for 700 ms after the last fast click (section 7.4).
 
 ### 5.4 Motion
 
@@ -267,9 +267,11 @@ Home is the root. Every other screen is pushed from Home or from a screen above 
 - **Text**: title at 17 px, "artist · album" at 11 px. If the song has never been heard: FIRST LISTEN · DRAWING AS IT PLAYS in `acc`. Bottom row: elapsed, format (or PAUSED in `acc`), remaining.
 - **Status label**: "station · LIVE" with a small orange dot, "station · TIME-SHIFTED", "ALBUM · title", "PLAYLIST · name", or FAST FORWARD / REWIND while seeking.
 - **Turning previews; it never seeks.**
-  - Each click slides the covers sideways (150 px per step, neighbours at 60% size) to show the next or previous song in the queue, with "UP NEXT · n" or "PREVIOUS · n", the title, "artist · album · length" and OK PLAYS THIS · OR WAIT. The current song keeps playing.
+  - The previous and next covers always peek in at the screen edges (60% size, no ring), so you can see which way each direction goes.
+  - Each click slides the covers sideways (130 px per step) to show the next or previous song in the queue, with "UP NEXT · n" or "PREVIOUS · n", the title, "artist · album · length" and OK PLAYS IT · WAIT TO GO BACK. The current song keeps playing.
   - On a station you can only look ahead, up to 5 songs.
-  - After 2.5 s with no click, it slides back to the current song.
+  - A 2 px `acc` line under the hint shrinks from 120 px to nothing as the preview runs out. After 4 s with no click, it slides back to the current song. Each click starts the 4 s again.
+  - At the last song you can preview (or before the first), a click nudges the covers a sixth of a step and they spring back; an open preview keeps its full 4 s.
   - OK plays the previewed song from its start. On a station, that takes the station off its live schedule (TIME-SHIFTED).
 - **OK** (no preview showing): play / pause, at once. Pausing a station takes it off the live schedule.
 - **Seeking**: hold vol + or vol −. Speed 8 s per second for the first 1.5 s held, then 20, then 40. A time bubble shows over the cover ("» 4:12"), the playhead grows, and the hint reads SPEEDS UP THE LONGER YOU HOLD. Seeking a station takes it off the live schedule. A tap still changes the volume.
@@ -278,8 +280,9 @@ Home is the root. Every other screen is pushed from Home or from a screen above 
 ### 7.4 Shelf
 
 - All albums, A–Z, as horizontal spines 22 px tall with 2 px gaps, each in its album colour, title left (11 px) and artist right in small capitals.
-- **Fixed pointer**: the selected album is always at y 124, opened out to 66 px with a dark band, a round cover with its album ring, title (15 px), "artist · year", and "PLAYED n× · LAST month" or NEVER PLAYED in `acc`. The other spines slide past. Orange triangle at the left edge. At the ends, empty space shows above the first or below the last album.
-- **Fast spin** shows the alphabet scale: a band over the selected album with the letters A–Z 24 px apart sliding under a fixed orange pointer, the current letter large. Letters with no albums are dimmed. It disappears 700 ms after the last fast click.
+- **Fixed stage**: a dark band from y 50 to y 226 always shows the selected album as an open CD case (its cover, lit and slightly turned, with a reflection on dark bands), title (15 px) and "artist · year". It never moves or resizes. Each click changes the case at once; while the list is still easing, the case turns a little further, up to a third, and settles back.
+- The other albums are closed case spines: one above the stage and four below. They slide one spine (24 px) per click, flowing into the stage from one side and out of it on the other. Orange triangle at the left edge. At the ends, empty space shows above the first or below the last album.
+- **Fast spin** shows a letter tab: a 30 px `acc` circle left of the case with the selected album's first letter (# for titles that don't start with a letter). It disappears 700 ms after the last fast click.
 - **OK** opens the album's track list.
 - Home remembers where you left the Shelf.
 
@@ -428,7 +431,7 @@ Every one of these is a requirement.
 | No gapless playback | Gapless always on (EchoPod already does it). |
 | Album tracks play out of order; folders aren't alphabetical | Disc and track number from tags; natural sort for names and folders; never file system order. |
 | Titles shown after artist and album | Song title first in every list. |
-| No fast scroll or alphabet jump in long lists | Fast-spin speed-up and the alphabet scale (7.4). |
+| No fast scroll or alphabet jump in long lists | Fast-spin speed-up and the letter tab (7.4). |
 | Press counting for skip and previous; turn-to-unlock | No press counting, no unlock gesture (5.1, 7.9). |
 | No previous-track button | Turn left on Now Playing and press OK (7.3); hold vol − with the screen off. |
 | Shuffle is hidden; no shuffle by genre | Everything and genre stations on Radio (8.2). |
@@ -551,7 +554,7 @@ Each milestone works in the simulator first (`neo-sim`, 240 × 320 upright, the 
 | Home: clicks per source | 2 |
 | Home: nudge springs back after | 400 ms |
 | Home: readout settles after / fades in over | 220 ms / 180 ms |
-| Preview returns after | 2500 ms |
+| Preview returns after | 4000 ms |
 | Preview look-ahead on a station | 5 songs |
 | Screen slide | 240 ms, cubic ease-out |
 | Easing | `1 − e^(−16·dt)` per frame |
@@ -568,7 +571,7 @@ Each milestone works in the simulator first (`neo-sim`, 240 × 320 upright, the 
 Status labels and hints are in capitals; everything else in sentence case. Use these strings as they are:
 
 - RADIO · ON AIR, RADIO · TUNING, Between stations, Static, Nearest is {station}, OK tunes in · hold OK for home, OK snaps to the nearest station
-- NOW PLAYING, PAUSED, {STATION} · LIVE, {STATION} · TIME-SHIFTED, ALBUM · {TITLE}, PLAYLIST · {NAME}, UP NEXT · {n}, PREVIOUS · {n}, OK PLAYS THIS · OR WAIT, BACK TO NOW PLAYING, FAST FORWARD, REWIND, SPEEDS UP THE LONGER YOU HOLD, FIRST LISTEN · DRAWING AS IT PLAYS
+- NOW PLAYING, PAUSED, {STATION} · LIVE, {STATION} · TIME-SHIFTED, ALBUM · {TITLE}, PLAYLIST · {NAME}, UP NEXT · {n}, PREVIOUS · {n}, OK PLAYS IT · WAIT TO GO BACK, BACK TO NOW PLAYING, FAST FORWARD, REWIND, SPEEDS UP THE LONGER YOU HOLD, FIRST LISTEN · DRAWING AS IT PLAYS
 - SHELF · A–Z · {n} ALBUMS, PLAYED {n}× · LAST {MONTH}, NEVER PLAYED
 - {n} TRACKS · {m} MIN · {FORMAT}, Playlist · in your order, OK plays from here · hold OK for home
 - PLAYLISTS · {n}, FROM .M3U FILES ON THE CARD, EACH ONE IS ALSO A RADIO STATION
