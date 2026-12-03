@@ -139,7 +139,7 @@ bool shelf_animating(const Shelf *shelf, uint32_t now_ms)
 
 static uint8_t fade_of(int amount, int whole)
 {
-    return (uint8_t)(amount * COLOR_ALPHA_OPAQUE / whole);
+    return (uint8_t)(amount * DRAW_OPAQUE / whole);
 }
 
 static int openness(int32_t distance)
@@ -197,7 +197,7 @@ static void draw_case(Canvas *canvas, ShelfLook look, int top, int open)
                  .left_height = COVER,
                  .right_top = cover_top + turn / 2,
                  .right_height = COVER - turn};
-    Color plastic = draw_fade(look.palette->sel_bg, look.palette->sel_ink, 3);
+    Color plastic = draw_fade(look.palette->sel_bg, look.palette->sel_ink, 51);
     Quad hinge = {.left = CASE_LEFT,
                   .width = HINGE,
                   .left_top = cover_top - 2,
@@ -205,7 +205,7 @@ static void draw_case(Canvas *canvas, ShelfLook look, int top, int open)
                   .right_top = cover_top - 1,
                   .right_height = COVER + 2};
     image_fill_quad(canvas, hinge, plastic);
-    Color ridge = draw_fade(look.palette->sel_bg, look.palette->sel_ink, 6);
+    Color ridge = draw_fade(look.palette->sel_bg, look.palette->sel_ink, 102);
     canvas_fill_rect(canvas, (Rect){CASE_LEFT + RIDGE_FIRST, cover_top + 2, 1, COVER - 4}, ridge);
     canvas_fill_rect(canvas, (Rect){CASE_LEFT + RIDGE_SECOND, cover_top + 2, 1, COVER - 4}, ridge);
     if (look.cover.present) {
@@ -254,11 +254,11 @@ static void draw_open(Canvas *canvas, const ShelfSpine *spine, int top, ShelfLoo
 static void draw_case_spine(Canvas *canvas, Color body, int top, int height)
 {
     canvas_fill_rect(canvas, (Rect){0, top, SCREEN_WIDTH, height}, body);
-    canvas_fill_rect(canvas, (Rect){0, top, SCREEN_WIDTH, 1}, draw_fade(body, WHITE, 4));
+    canvas_fill_rect(canvas, (Rect){0, top, SCREEN_WIDTH, 1}, draw_fade(body, WHITE, 68));
     canvas_fill_rect(canvas, (Rect){0, top + height - 1, SCREEN_WIDTH, 1},
-                     draw_fade(body, BLACK, 7));
-    canvas_fill_rect(canvas, (Rect){0, top + 1, HINGE, height - 2}, draw_fade(body, BLACK, 5));
-    Color ridge = draw_fade(body, WHITE, 3);
+                     draw_fade(body, BLACK, 119));
+    canvas_fill_rect(canvas, (Rect){0, top + 1, HINGE, height - 2}, draw_fade(body, BLACK, 85));
+    Color ridge = draw_fade(body, WHITE, 51);
     canvas_fill_rect(canvas, (Rect){RIDGE_FIRST, top + 3, 1, height - 6}, ridge);
     canvas_fill_rect(canvas, (Rect){RIDGE_SECOND, top + 3, 1, height - 6}, ridge);
 }

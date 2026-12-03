@@ -383,8 +383,8 @@ static void draw_source_names(Canvas *canvas, const Home *home, const Palette *p
         closeness = closeness < 0 ? 0 : closeness;
         Color quiet = palette->mute;
         if (distance > MOTION_ONE) {
-            uint8_t left = (uint8_t)((LABEL_REACH - distance) * COLOR_ALPHA_OPAQUE /
-                                     (LABEL_REACH - MOTION_ONE));
+            uint8_t left =
+                (uint8_t)((LABEL_REACH - distance) * DRAW_OPAQUE / (LABEL_REACH - MOTION_ONE));
             quiet = draw_fade(palette->bg, palette->mute, left);
         }
         Point spot = draw_polar_point(ring, offset_of(home, index * MOTION_ONE));

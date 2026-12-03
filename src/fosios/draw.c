@@ -189,7 +189,12 @@ void draw_pill(Canvas *canvas, Rect area, Color color)
               color);
 }
 
+uint8_t draw_alpha(uint8_t alpha)
+{
+    return (uint8_t)((alpha * COLOR_ALPHA_OPAQUE + DRAW_OPAQUE / 2) / DRAW_OPAQUE);
+}
+
 Color draw_fade(Color background, Color color, uint8_t alpha)
 {
-    return color_blend(background, color, alpha);
+    return color_blend(background, color, draw_alpha(alpha));
 }

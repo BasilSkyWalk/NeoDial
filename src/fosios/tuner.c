@@ -271,7 +271,7 @@ static void draw_noise(Canvas *canvas, Point centre, int radius, uint32_t clarit
             }
             uint8_t level = (uint8_t)(noise_hash(x / 2, y / 2, frame) >> 24);
             Color grain = draw_fade(look.palette->bg, look.palette->mute, level);
-            canvas_blend_pixel(canvas, (Point){x, y}, grain, alpha);
+            canvas_blend_pixel(canvas, (Point){x, y}, grain, draw_alpha(alpha));
         }
     }
 }
