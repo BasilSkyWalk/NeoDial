@@ -1,6 +1,7 @@
 #include "fosios/setup.h"
 
 #include "core/string_builder.h"
+#include "fosios/chrome.h"
 #include "hal/system.h"
 
 static const char *const ROW_NAMES[SETUP_ROW_COUNT] = {
@@ -125,7 +126,7 @@ static void value_text(const Setup *setup, int index, StringBuilder *builder)
     case SETUP_RESCAN:
         return;
     case SETUP_ABOUT:
-        string_builder_append(builder, "FosiOS");
+        string_builder_append(builder, CHROME_PRODUCT_NAME);
         return;
     case SETUP_ROW_COUNT:
         return;

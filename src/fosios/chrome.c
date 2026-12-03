@@ -20,9 +20,16 @@ enum {
     NOTICE_LINE_GAP = 22,
     NOTICE_ROWS = 4,
     NOTICE_MARGIN = 16,
-    NOTICE_LINE_BYTES = 96
+    NOTICE_LINE_BYTES = 96,
+    SPLASH_RING_Y = 130,
+    SPLASH_RING_RADIUS = 38,
+    SPLASH_DOT_HALVES = 10,
+    SPLASH_NAME_BASELINE = 212,
+    SPLASH_CAPTION_BASELINE = 236,
+    FULL_TURN = 36000
 };
 
+const char CHROME_PRODUCT_NAME[] = "FosiOS";
 static const char HOLD_FOR_HOME[] = "HOLD OK FOR HOME";
 static const char NOT_BUILT[] = "Not built yet";
 
@@ -94,6 +101,24 @@ void chrome_progress(Canvas *canvas, const Palette *palette, const char *title, 
     DrawText count = {
         .font = &FONT_FOSIOS_REGULAR_10, .color = palette->mute, .align = DRAW_CENTER};
     draw_text(canvas, count, (Point){SCREEN_WIDTH / 2, 182}, detail);
+}
+
+void chrome_splash(Canvas *canvas, const Palette *palette, const char *caption,
+                   int dot_centidegrees, int press)
+{
+    canvas_clear(canvas, palette->bg);
+    int radius = SPLASH_RING_RADIUS - press;
+    for (int ring = 0; ring < 2; ring++) {
+        DrawPolar polar = {SCREEN_WIDTH / 2, SPLASH_RING_Y, radius + ring};
+        draw_arc(canvas, polar, 0, FULL_TURN, palette->faint);
+    }
+    DrawPolar track = {SCREEN_WIDTH / 2, SPLASH_RING_Y, radius};
+    draw_disc(canvas, draw_polar_point(track, dot_centidegrees), SPLASH_DOT_HALVES + 2 * press,
+              palette->acc);
+    DrawText name = {.font = &FONT_FOSIOS_MEDIUM_24, .color = palette->ink, .align = DRAW_CENTER};
+    draw_text(canvas, name, (Point){SCREEN_WIDTH / 2, SPLASH_NAME_BASELINE}, CHROME_PRODUCT_NAME);
+    DrawText note = {.font = &FONT_FOSIOS_REGULAR_10, .color = palette->mute, .align = DRAW_CENTER};
+    draw_text(canvas, note, (Point){SCREEN_WIDTH / 2, SPLASH_CAPTION_BASELINE}, caption);
 }
 
 void chrome_notice(Canvas *canvas, const Palette *palette, const char *title, const char *message)

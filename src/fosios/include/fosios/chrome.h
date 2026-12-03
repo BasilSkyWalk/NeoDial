@@ -20,4 +20,8 @@ void chrome_placeholder(Canvas *canvas, const Palette *palette, const char *labe
                         int battery_percent);
 void chrome_progress(Canvas *canvas, const Palette *palette, const char *title, const char *detail);
 void chrome_notice(Canvas *canvas, const Palette *palette, const char *title, const char *message);
+void chrome_splash(Canvas *canvas, const Palette *palette, const char *caption,
+                   int dot_centidegrees, int press);
+
+extern const char CHROME_PRODUCT_NAME[];
 void chrome_minutes_seconds(char *text, uint32_t milliseconds);
