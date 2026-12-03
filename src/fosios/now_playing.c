@@ -12,7 +12,8 @@ enum {
     COVER_X = 120,
     COVER_Y = 128,
     COVER_RADIUS = 58,
-    STEP_PIXELS = 150,
+    STEP_PIXELS = 130,
+    TIMER_WIDTH = 120,
     RING_BARS = 96,
     RING_GAP = 6,
     RING_LENGTH = 24,
@@ -44,6 +45,10 @@ bool now_playing_turn(NowPlaying *screen, int direction, uint32_t now_ms)
 {
     int next = screen->preview + direction;
     if (!has_track(screen, next)) {
+        screen->preview_position += direction * NOW_PLAYING_BUMP;
+        if (screen->preview != 0) {
+            screen->preview_until_ms = now_ms + NOW_PLAYING_PREVIEW_MS;
+        }
         return false;
     }
     screen->preview = next;
@@ -106,6 +111,9 @@ static void draw_cover_at(Canvas *canvas, const NowPlaying *screen, int offset, 
         return;
     }
     cover_draw(canvas, entry->art, (Point){x, COVER_Y}, radius, look.palette->bg);
+    if (distance >= MOTION_ONE) {
+        return;
+    }
     int played = -1;
     if (offset == 0 && look.state.duration_ms > 0) {
         played = (int)((uint64_t)look.state.position_ms * RING_BARS / look.state.duration_ms);
@@ -125,8 +133,7 @@ static void draw_covers(Canvas *canvas, const NowPlaying *screen, NowPlayingLook
 {
     int centre =
         (screen->preview_position + (screen->preview_position < 0 ? -500 : 500)) / MOTION_ONE;
-    bool still = screen->preview == 0 && screen->preview_position == 0;
-    for (int offset = centre - 1; offset <= centre + 1 && !still; offset++) {
+    for (int offset = centre - 1; offset <= centre + 1; offset++) {
         if (offset != centre && has_track(screen, offset)) {
             draw_cover_at(canvas, screen, offset, look);
         }
@@ -169,7 +176,12 @@ static void draw_preview_text(Canvas *canvas, const NowPlaying *screen, NowPlayi
                      .max_width = 216};
     draw_text(canvas, line, (Point){120, 264}, detail);
     DrawText hint = {.font = &FONT_FOSIOS_REGULAR_11, .color = palette->acc, .align = DRAW_CENTER};
-    draw_text(canvas, hint, (Point){120, 285}, "OK PLAYS THIS \xC2\xB7 OR WAIT");
+    draw_text(canvas, hint, (Point){120, 285}, "OK PLAYS IT \xC2\xB7 WAIT TO GO BACK");
+    int32_t left = (int32_t)(screen->preview_until_ms - look.now_ms);
+    if (left > 0) {
+        int width = (int)(left * TIMER_WIDTH / NOW_PLAYING_PREVIEW_MS);
+        canvas_fill_rect(canvas, (Rect){120 - width / 2, 293, width, 2}, palette->acc);
+    }
 }
 
 static void draw_seek_bubble(Canvas *canvas, NowPlayingLook look, int direction)
