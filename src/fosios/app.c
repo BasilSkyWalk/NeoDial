@@ -3,6 +3,7 @@
 #include <stddef.h>
 
 #include "app/startup.h"
+#include "core/i18n.h"
 #include "core/resident.h"
 #include "core/string_builder.h"
 #include "dsp/click.h"
@@ -44,6 +45,7 @@
 #include "hal/clock.h"
 #include "hal/display.h"
 #include "hal/input.h"
+#include "hal/language.h"
 #include "hal/power.h"
 #include "hal/system.h"
 #include "hal/time.h"
@@ -1909,8 +1911,18 @@ static void rescan_library(void)
     }
 }
 
+ECHO_STARTUP_CODE static void attach_english(void)
+{
+    const uint8_t *pack;
+    uint32_t size;
+    if (!hal_language_pack(LANGUAGE_ENGLISH, &pack, &size) || !i18n_attach(pack, size)) {
+        i18n_detach();
+    }
+}
+
 ECHO_STARTUP_CODE static void start_engine(void)
 {
+    attach_english();
     (void)card_files_prepare(NULL);
     settings_store_load(&app.settings);
     clock_store_start(&app.clock, &app.settings.settings, hal_clock_milliseconds());
