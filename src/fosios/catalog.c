@@ -9,13 +9,19 @@ void catalog_string(const Library *library, uint32_t offset, char *buffer, size_
     }
 }
 
-void catalog_artist(const Library *library, uint16_t artist, char *buffer, size_t capacity)
+static void group_name(const Library *library, LibrarySection section, uint16_t index, char *buffer,
+                       size_t capacity)
 {
     LibraryGroup group;
     buffer[0] = '\0';
-    if (library_read_group(library, LIBRARY_ARTISTS, artist, &group)) {
+    if (library_read_group(library, section, index, &group)) {
         catalog_string(library, group.name, buffer, capacity);
     }
+}
+
+void catalog_artist(const Library *library, uint16_t artist, char *buffer, size_t capacity)
+{
+    group_name(library, LIBRARY_ARTISTS, artist, buffer, capacity);
 }
 
 void catalog_join(char *buffer, size_t capacity, const char *left, const char *right)
@@ -37,7 +43,8 @@ bool catalog_album(const Library *library, uint16_t album, CatalogAlbum *result)
     *result =
         (CatalogAlbum){.index = album, .year = record.year, .track_count = record.track_count};
     catalog_string(library, record.title, result->title, sizeof result->title);
-    catalog_artist(library, record.album_artist, result->artist, sizeof result->artist);
+    group_name(library, LIBRARY_ALBUM_ARTISTS, record.album_artist, result->artist,
+               sizeof result->artist);
     return true;
 }
 
