@@ -1061,15 +1061,20 @@ static void follow_rings(void)
     }
 }
 
+static void save_place(void)
+{
+    remember();
+    settings_store_capture(&app.settings, playback());
+    settings_store_save(&app.settings);
+    player_save(&app.player);
+}
+
 static void power_off(void)
 {
     show_splash("Turning off");
     ring_capture_flush(&app.capture, app.now_ms);
     listen_history_close(&app.history, app.now_ms);
-    remember();
-    settings_store_capture(&app.settings, playback());
-    settings_store_save(&app.settings);
-    player_save(&app.player);
+    save_place();
     hal_display_set_power(false);
     app.lit = false;
     hal_power_off();
@@ -2108,7 +2113,9 @@ void app_release_audio(void)
     if (history_on()) {
         listen_history_note_computer(&app.history, hal_clock_milliseconds());
     }
-    spoken_store_flush(&app.spoken, playback(), hal_clock_milliseconds());
+    app.now_ms = hal_clock_milliseconds();
+    ring_capture_flush(&app.capture, app.now_ms);
+    save_place();
     player_release_output(&app.player);
 }
 
