@@ -3,10 +3,15 @@
 #include "core/string_builder.h"
 #include "fosios/catalog.h"
 #include "fosios/chrome.h"
+#include "library/sort_key.h"
 
 enum {
     ROOT_FOLDER = 0,
-    THOUSAND = 1000
+    THOUSAND = 1000,
+    FIRST_ITEM = 1,
+    BEFORE_LETTERS = 0,
+    FIRST_LETTER = 1,
+    AFTER_LETTERS = 27
 };
 
 typedef struct EntryInfo {
@@ -346,4 +351,88 @@ void library_menu_label(const LibraryLevel *level, char *buffer, size_t capacity
         string_builder_append(&builder, " \xC2\xB7 ");
         append_count(&builder, (uint32_t)(level->count - 1));
     }
+}
+
+bool library_menu_lettered(const LibraryLevel *level)
+{
+    if (level->menu) {
+        return false;
+    }
+    switch (level->query.kind) {
+    case BROWSE_ALL_SONGS:
+    case BROWSE_ARTISTS:
+    case BROWSE_ALBUM_ARTISTS:
+    case BROWSE_GENRES:
+    case BROWSE_ALBUMS:
+        return true;
+    case BROWSE_GROUP_ALBUMS:
+    case BROWSE_ALBUM_TRACKS:
+    case BROWSE_FOLDER:
+    case BROWSE_PLAYLISTS:
+    case BROWSE_PLAYLIST_TRACKS:
+    case BROWSE_GROUP_TRACKS:
+    case BROWSE_FOLDER_TRACKS:
+        break;
+    }
+    return false;
+}
+
+static int section_at(const LibraryLevel *level, const Library *library, int index)
+{
+    BrowseItem item;
+    char label[ROW_TEXT_BYTES];
+    char detail[ROW_VALUE_BYTES];
+    if (!browse_item(library, level->query, (uint32_t)(index - FIRST_ITEM), &item) ||
+        !browse_item_text(library, level->query, item,
+                          (BrowseText){label, sizeof label, detail, sizeof detail})) {
+        return AFTER_LETTERS;
+    }
+    unsigned char initial = (unsigned char)sort_key_initial(label);
+    if (initial < 'a') {
+        return BEFORE_LETTERS;
+    }
+    return initial > 'z' ? AFTER_LETTERS : FIRST_LETTER + (initial - 'a');
+}
+
+static int first_reaching(const LibraryLevel *level, const Library *library, int low, int high,
+                          int section)
+{
+    while (low <= high) {
+        int middle = low + (high - low) / 2;
+        if (section_at(level, library, middle) >= section) {
+            high = middle - 1;
+        } else {
+            low = middle + 1;
+        }
+    }
+    return low;
+}
+
+int library_menu_jump(const LibraryLevel *level, const Library *library, int selected,
+                      int direction)
+{
+    int last = level->count - 1;
+    if (selected < FIRST_ITEM) {
+        return FIRST_ITEM;
+    }
+    int here = section_at(level, library, selected);
+    if (direction > 0) {
+        int next = first_reaching(level, library, selected + 1, last, here + 1);
+        return next > last ? last : next;
+    }
+    int start = first_reaching(level, library, FIRST_ITEM, selected, here);
+    if (start < selected || selected == FIRST_ITEM) {
+        return start;
+    }
+    int previous = section_at(level, library, selected - 1);
+    return first_reaching(level, library, FIRST_ITEM, selected - 1, previous);
+}
+
+char library_menu_letter(const LibraryLevel *level, const Library *library, int index)
+{
+    int section = section_at(level, library, index);
+    if (section == BEFORE_LETTERS || section == AFTER_LETTERS) {
+        return '#';
+    }
+    return (char)('A' + section - FIRST_LETTER);
 }

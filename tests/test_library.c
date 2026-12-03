@@ -222,11 +222,39 @@ static void playlists_open_their_songs(void)
     CHECK_EQUAL(LIBRARY_CHOICE_PLAY, library_menu_choose(&menu, &library, 1).choice);
 }
 
+static void a_fast_spin_jumps_a_letter_at_a_time(void)
+{
+    LibraryMenu menu = opened();
+    (void)library_menu_choose(&menu, &library, LIBRARY_ENTRY_SONGS);
+    const LibraryLevel *songs = &menu.levels[1];
+    CHECK(library_menu_lettered(songs));
+    CHECK_EQUAL('A', library_menu_letter(songs, &library, 1));
+    CHECK_EQUAL(4, library_menu_jump(songs, &library, 1, 1));
+    CHECK_EQUAL('N', library_menu_letter(songs, &library, 4));
+    CHECK_EQUAL(TRACKS, library_menu_jump(songs, &library, 4, 1));
+    CHECK_EQUAL(4, library_menu_jump(songs, &library, TRACKS, -1));
+    CHECK_EQUAL(1, library_menu_jump(songs, &library, 4, -1));
+    CHECK_EQUAL(1, library_menu_jump(songs, &library, 2, -1));
+    CHECK_EQUAL(1, library_menu_jump(songs, &library, 1, -1));
+    CHECK_EQUAL(1, library_menu_jump(songs, &library, LIBRARY_MENU_BACK_ROW, 1));
+}
+
+static void lists_in_their_own_order_have_no_letters(void)
+{
+    LibraryMenu menu = opened();
+    CHECK(!library_menu_lettered(&menu.levels[0]));
+    (void)library_menu_choose(&menu, &library, LIBRARY_ENTRY_ALBUMS);
+    CHECK(library_menu_lettered(&menu.levels[1]));
+    (void)library_menu_choose(&menu, &library, 1);
+    CHECK(!library_menu_lettered(&menu.levels[2]));
+}
+
 int main(void)
 {
     CHECK_RUN(the_menu_lists_every_way_in_with_counts,
               a_list_opens_on_its_first_item_under_a_back_row, back_returns_to_where_you_were,
               an_artist_leads_to_albums_then_songs_that_play, songs_play_from_the_one_picked,
               the_playing_song_is_marked, folders_skip_a_lone_top_folder_and_reach_files,
-              playlists_open_their_songs);
+              playlists_open_their_songs, a_fast_spin_jumps_a_letter_at_a_time,
+              lists_in_their_own_order_have_no_letters);
 }

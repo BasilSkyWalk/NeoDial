@@ -69,3 +69,7 @@ LibraryPick library_menu_choose(LibraryMenu *menu, const Library *library, int i
 bool library_menu_plays(const LibraryLevel *level);
 void library_menu_label(const LibraryLevel *level, char *buffer, size_t capacity);
 void library_menu_context(const LibraryLevel *level, char *buffer, size_t capacity);
+bool library_menu_lettered(const LibraryLevel *level);
+int library_menu_jump(const LibraryLevel *level, const Library *library, int selected,
+                      int direction);
+char library_menu_letter(const LibraryLevel *level, const Library *library, int index);

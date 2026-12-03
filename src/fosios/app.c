@@ -68,6 +68,7 @@ enum {
     INFO_REFRESH_MS = 500,
     STACK_DEPTH = 14,
     LIBRARY_FAST_STEPS = 4,
+    LIBRARY_LETTER_MS = 700,
     HOME_PLAYING_SLOT = 8,
     HOME_SHELF_SLOT = 9,
     RADIO_SLOT = 10,
@@ -115,6 +116,8 @@ typedef struct FosiosApp {
     LibraryMenu library_menu;
     RowList library_rows[2];
     int library_shown[2];
+    char library_letter;
+    uint32_t library_letter_until_ms;
     TrackList tracks;
     NowPlaying now_playing;
     PlayQueueCursor cursors[NOW_PLAYING_AROUND];
@@ -849,10 +852,12 @@ static void library_ok(void)
     int level = app.library_menu.depth - 1;
     switch (pick.choice) {
     case LIBRARY_CHOICE_OPENED:
+        app.library_letter_until_ms = app.now_ms;
         show_library_level(level);
         push(level % 2 == 0 ? SCREEN_LIBRARY_EVEN : SCREEN_LIBRARY_ODD);
         return;
     case LIBRARY_CHOICE_BACK:
+        app.library_letter_until_ms = app.now_ms;
         show_library_level(level);
         pop_screen();
         return;
@@ -865,6 +870,28 @@ static void library_ok(void)
     case LIBRARY_CHOICE_NONE:
         return;
     }
+}
+
+static void library_turn(InputAction action)
+{
+    PointerList *list = &app.library_rows[library_buffer(top())].list;
+    const LibraryLevel *level = library_level_of(top());
+    if (!action.fast) {
+        pointer_list_turn(list, action.direction);
+        return;
+    }
+    if (!library_menu_lettered(level)) {
+        pointer_list_turn(list, action.direction * LIBRARY_FAST_STEPS);
+        return;
+    }
+    int target = library_menu_jump(level, library(), list->selected, action.direction);
+    int moved = target - list->selected;
+    pointer_list_turn(list, moved);
+    if (moved > 1 || moved < -1) {
+        list->position = (target - (moved > 0 ? 1 : -1)) * MOTION_ONE;
+    }
+    app.library_letter = library_menu_letter(level, library(), target);
+    app.library_letter_until_ms = app.now_ms + LIBRARY_LETTER_MS;
 }
 
 static void open_source(HomeSource source)
@@ -1146,8 +1173,7 @@ static void turn(InputAction action)
         return;
     case SCREEN_LIBRARY_EVEN:
     case SCREEN_LIBRARY_ODD:
-        pointer_list_turn(&app.library_rows[library_buffer(top())].list,
-                          action.direction * (action.fast ? LIBRARY_FAST_STEPS : 1));
+        library_turn(action);
         return;
     case SCREEN_TRACKS:
         pointer_list_turn(&app.tracks.list, action.direction);
@@ -1362,6 +1388,8 @@ static void draw_list_screen(Canvas *canvas, ScreenKind screen)
         look.hint = library_menu_plays(level) ? "OK PLAYS \xC2\xB7 HOLD OK FOR HOME"
                                               : "OK OPENS \xC2\xB7 HOLD OK FOR HOME";
         rows = &app.library_rows[library_buffer(screen)];
+        look.letter =
+            screen == top() && app.now_ms < app.library_letter_until_ms ? app.library_letter : '\0';
     } else if (screen == SCREEN_BOOKS) {
         count_label(label, sizeof label, "BOOKS", app.books.count, "");
         look.note = "PICKS UP WHERE YOU LEFT OFF";
@@ -1559,7 +1587,8 @@ static bool animating(void)
             (tuner_animating(&app.tuner) || tuner_clarity(&app.tuner) < BAND_ONE)) ||
            app.home.selected != app.home.readout ||
            home_readout_alpha(&app.home, app.now_ms) < 255 ||
-           app.now_ms < app.volume_until_ms + 50 || app.now_ms < app.toast.until_ms + 50;
+           app.now_ms < app.volume_until_ms + 50 || app.now_ms < app.toast.until_ms + 50 ||
+           app.now_ms < app.library_letter_until_ms + 50;
 }
 
 static CoverArt full_art(int album)

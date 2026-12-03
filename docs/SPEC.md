@@ -167,7 +167,7 @@ _Decide:_ holding a volume button does three jobs depending on context (seek, sk
 ### 5.3 Wheel speed
 
 - A click that arrives when at least 5 clicks have happened in the last 350 ms is **fast**.
-- On Radio and the Shelf, a fast click moves 2 steps. In the Library lists it moves 4 rows.
+- On Radio and the Shelf, a fast click moves 2 steps. In the Library's A–Z lists a fast click jumps a letter (section 7.6); in its other lists it moves 4 rows.
 - On the Shelf, fast clicks show the letter tab for 700 ms after the last fast click (section 7.4).
 
 ### 5.4 Motion
@@ -302,7 +302,7 @@ Every way into the music, as plain lists in the same style as Settings (tall row
 - **Label**: the list's name and count, e.g. ARTISTS · 30. **Hint**: OK PLAYS · HOLD OK FOR HOME on lists of songs, OK OPENS · HOLD OK FOR HOME otherwise.
 - **OK on a song** plays that list in order from that song and opens Now Playing (status ALBUM · title, PLAYLIST · name, FOLDER · name, or the list's name). OK on the song already playing just opens Now Playing.
 - The song playing is marked with an orange bar at the row's left edge.
-- **Fast spin** moves 4 rows per click.
+- **Fast spin**: in the A–Z lists (Songs, Artists, Album artists, Albums, Genres) each fast click jumps to the first item of the next letter, or back to the start of this letter and then the one before. A 30 px `acc` letter tab shows at the right of the pointer band until 700 ms after the last fast click. Letters follow the sort (a leading "The" is skipped); anything before A or outside A–Z shows as #. Other lists move 4 rows per fast click.
 - Each playlist is also a Radio station (section 8.2).
 
 ### 7.7 Settings

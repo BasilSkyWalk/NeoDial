@@ -39,6 +39,7 @@ typedef struct RowListLook {
     const char *label;
     const char *note;
     const char *hint;
+    char letter;
 } RowListLook;
 
 void row_list_open(RowList *screen, int count, int selected, bool compact);
