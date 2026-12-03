@@ -1977,6 +1977,7 @@ void app_start(void)
 
 void app_step(void)
 {
+    hal_audio_service();
     app.now_ms = hal_clock_milliseconds();
     uint32_t elapsed = app.now_ms - app.last_frame_ms;
     app.last_frame_ms = app.now_ms;
