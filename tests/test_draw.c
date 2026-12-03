@@ -25,6 +25,14 @@ int main(void)
         printf("FAIL draw_alpha ends\n");
         failures++;
     }
+    static Color pixels[16 * 16];
+    Canvas canvas = canvas_make(pixels, (Rect){0, 0, 16, 16});
+    draw_pointer_right(&canvas, (Point){7, 8}, 7, 0xFFFF);
+    check_color("the right pointer's tip is a single pixel", canvas_pixel_at(&canvas, 7, 7),
+                0x0000);
+    check_color("the right pointer's tip is where it was asked", canvas_pixel_at(&canvas, 7, 8),
+                0xFFFF);
+    check_color("the right pointer's base is at the left", canvas_pixel_at(&canvas, 0, 1), 0xFFFF);
     if (failures != 0) {
         printf("%d failure(s)\n", failures);
         return 1;
