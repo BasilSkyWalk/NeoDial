@@ -6,6 +6,7 @@
 #include "fosios/fonts.h"
 #include "gfx/text.h"
 #include "hal/display.h"
+#include "ui/label.h"
 
 enum {
     SCREEN_WIDTH = HAL_DISPLAY_SHORT_SIDE,
@@ -14,9 +15,21 @@ enum {
     TOAST_HEIGHT = 24,
     TOAST_PADDING = 14,
     VOLUME_TOP = 284,
-    HINT_BASELINE = 300
+    HINT_BASELINE = 300,
+    NOTICE_TOP = 150,
+    NOTICE_LINE_GAP = 22,
+    NOTICE_ROWS = 4,
+    NOTICE_MARGIN = 16,
+    NOTICE_LINE_BYTES = 96,
+    SPLASH_RING_Y = 130,
+    SPLASH_RING_RADIUS = 38,
+    SPLASH_DOT_HALVES = 10,
+    SPLASH_NAME_BASELINE = 212,
+    SPLASH_CAPTION_BASELINE = 236,
+    FULL_TURN = 36000
 };
 
+const char CHROME_PRODUCT_NAME[] = "FosiOS";
 static const char HOLD_FOR_HOME[] = "HOLD OK FOR HOME";
 static const char NOT_BUILT[] = "Not built yet";
 
@@ -88,6 +101,48 @@ void chrome_progress(Canvas *canvas, const Palette *palette, const char *title, 
     DrawText count = {
         .font = &FONT_FOSIOS_REGULAR_10, .color = palette->mute, .align = DRAW_CENTER};
     draw_text(canvas, count, (Point){SCREEN_WIDTH / 2, 182}, detail);
+}
+
+void chrome_splash(Canvas *canvas, const Palette *palette, const char *caption,
+                   int dot_centidegrees, int press)
+{
+    canvas_clear(canvas, palette->bg);
+    int radius = SPLASH_RING_RADIUS - press;
+    for (int ring = 0; ring < 2; ring++) {
+        DrawPolar polar = {SCREEN_WIDTH / 2, SPLASH_RING_Y, radius + ring};
+        draw_arc(canvas, polar, 0, FULL_TURN, palette->faint);
+    }
+    DrawPolar track = {SCREEN_WIDTH / 2, SPLASH_RING_Y, radius};
+    draw_disc(canvas, draw_polar_point(track, dot_centidegrees), SPLASH_DOT_HALVES + 2 * press,
+              palette->acc);
+    DrawText name = {.font = &FONT_FOSIOS_MEDIUM_24, .color = palette->ink, .align = DRAW_CENTER};
+    draw_text(canvas, name, (Point){SCREEN_WIDTH / 2, SPLASH_NAME_BASELINE}, CHROME_PRODUCT_NAME);
+    DrawText note = {.font = &FONT_FOSIOS_REGULAR_10, .color = palette->mute, .align = DRAW_CENTER};
+    draw_text(canvas, note, (Point){SCREEN_WIDTH / 2, SPLASH_CAPTION_BASELINE}, caption);
+}
+
+void chrome_notice(Canvas *canvas, const Palette *palette, const char *title, const char *message)
+{
+    canvas_clear(canvas, palette->bg);
+    chrome_status(canvas, palette, title, -1);
+    DrawText style = {.font = &FONT_FOSIOS_MEDIUM_15, .color = palette->ink, .align = DRAW_CENTER};
+    char line[NOTICE_LINE_BYTES];
+    const char *rest = message;
+    int baseline = NOTICE_TOP;
+    for (int row = 0; row < NOTICE_ROWS && *rest != '\0'; row++) {
+        LabelRow fit = label_wrap(style.font, rest, SCREEN_WIDTH - 2 * NOTICE_MARGIN);
+        size_t bytes = fit.byte_count < sizeof line - 1 ? fit.byte_count : sizeof line - 1;
+        for (size_t index = 0; index < bytes; index++) {
+            line[index] = rest[index];
+        }
+        line[bytes] = '\0';
+        draw_text(canvas, style, (Point){SCREEN_WIDTH / 2, baseline}, line);
+        rest += fit.byte_count;
+        while (*rest == ' ') {
+            rest++;
+        }
+        baseline += NOTICE_LINE_GAP;
+    }
 }
 
 void chrome_minutes_seconds(char *text, uint32_t milliseconds)

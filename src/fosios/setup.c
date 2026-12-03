@@ -1,6 +1,8 @@
 #include "fosios/setup.h"
 
 #include "core/string_builder.h"
+#include "fosios/chrome.h"
+#include "hal/system.h"
 
 static const char *const ROW_NAMES[SETUP_ROW_COUNT] = {
     [SETUP_STATIONS] = "Radio stations",
@@ -124,7 +126,7 @@ static void value_text(const Setup *setup, int index, StringBuilder *builder)
     case SETUP_RESCAN:
         return;
     case SETUP_ABOUT:
-        string_builder_append(builder, "FosiOS");
+        string_builder_append(builder, CHROME_PRODUCT_NAME);
         return;
     case SETUP_ROW_COUNT:
         return;
@@ -160,9 +162,16 @@ static void next_sleep(Setup *setup)
     sleep->ends_ms = setup->now_ms + SLEEP_MINUTES[sleep->choice] * (uint32_t)SETUP_MINUTE_MS;
 }
 
+void setup_apply_hardware(const Settings *settings)
+{
+    settings_store_apply_hardware(settings);
+    hal_system_set_usb_mode(HAL_USB_MODE_STORAGE);
+    hal_system_set_usb_prompt(false);
+}
+
 static void save_settings(Setup *setup)
 {
-    settings_store_apply_hardware(&setup->settings->settings);
+    setup_apply_hardware(&setup->settings->settings);
     (void)settings_store_save(setup->settings);
 }
 

@@ -9,6 +9,7 @@
 #include "radio/band.h"
 
 enum {
+    LABEL_REACH = 1300,
     DIAL_X = 120,
     DIAL_Y = 430,
     DIAL_RADIUS = 206,
@@ -363,7 +364,7 @@ static void draw_end_stops(Canvas *canvas, const Home *home, const Palette *pale
 
 static const Font *source_font(int closeness)
 {
-    if (closeness > 700) {
+    if (closeness >= MOTION_ONE - HOME_NUDGE) {
         return &FONT_FOSIOS_MEDIUM_24;
     }
     return closeness > 350 ? &FONT_INTER_SEMIBOLD_16 : &FONT_INTER_REGULAR_12;
@@ -374,14 +375,21 @@ static void draw_source_names(Canvas *canvas, const Home *home, const Palette *p
     DrawPolar ring = {DIAL_X, DIAL_Y, LABEL_RADIUS};
     for (int index = 0; index < home->sources.count; index++) {
         int away = index * MOTION_ONE - home->position;
-        if (away > 1900 || away < -1900) {
+        if (away > LABEL_REACH || away < -LABEL_REACH) {
             continue;
         }
-        int closeness = MOTION_ONE - (away < 0 ? -away : away);
+        int distance = away < 0 ? -away : away;
+        int closeness = MOTION_ONE - distance;
         closeness = closeness < 0 ? 0 : closeness;
+        Color quiet = palette->mute;
+        if (distance > MOTION_ONE) {
+            uint8_t left = (uint8_t)((LABEL_REACH - distance) * COLOR_ALPHA_OPAQUE /
+                                     (LABEL_REACH - MOTION_ONE));
+            quiet = draw_fade(palette->bg, palette->mute, left);
+        }
         Point spot = draw_polar_point(ring, offset_of(home, index * MOTION_ONE));
         DrawText style = {.font = source_font(closeness),
-                          .color = closeness > 500 ? palette->ink : palette->mute,
+                          .color = closeness > 500 ? palette->ink : quiet,
                           .align = DRAW_CENTER};
         spot.y += 8 + closeness * 2 / MOTION_ONE;
         draw_text(canvas, style, spot, home_source_name(home->sources.list[index]));

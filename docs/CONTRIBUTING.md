@@ -23,7 +23,11 @@ FosiOS follows the same rules as the echopod engine it builds on.
 
 ## Engine
 
-- Never change `engine/` in place. Engine and hardware changes go into echopod as general hooks, with tests, and FosiOS then moves its pin (`git -C engine checkout <commit>` and commit the submodule).
+- `engine/` is a private copy of echopod (a squashed git subtree of this repository's `engine-line` branch: echopod's history plus FosiOS's own engine hooks). FosiOS is a surprise: nothing about it goes into the public echopod repository, not its name, its features or its hooks.
+- Where engine changes go:
+  - **General fixes** that help EchoPod too go into public echopod first, worded without FosiOS. `tools/update_engine.sh` then merges echopod main into `engine-line` and pulls it into `engine/`.
+  - **FosiOS-only hooks** go onto `engine-line` (clone it, commit with tests, push), then `git subtree pull --prefix engine origin engine-line --squash`.
+  - Don't edit `engine/` directly in FosiOS commits; the next subtree pull would fight it.
 - echopod's Echo Mini build must not pay for FosiOS: check its release code window when a hook lands.
 
 ## Commits and pull requests

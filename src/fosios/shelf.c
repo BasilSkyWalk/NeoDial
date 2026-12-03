@@ -5,18 +5,38 @@
 #include "fosios/draw.h"
 #include "fosios/fonts.h"
 #include "fosios/motion.h"
+#include "gfx/image.h"
 
 enum {
     SCREEN_WIDTH = 240,
-    POINTER_Y = 124,
+    POINTER_Y = 50,
     SPINE = 22,
     PITCH = 24,
-    OPENING = 44,
+    OPENING = 154,
     TOP = 26,
     BOTTOM = 320,
     LETTER_PITCH = 24,
-    BAND_HEIGHT = 66
+    BAND_HEIGHT = 66,
+    HINGE = 9,
+    COVER = 112,
+    CASE_LEFT = (SCREEN_WIDTH - HINGE - COVER) / 2,
+    COVER_TOP = 8,
+    TURN = 12,
+    EDGE_TURN = 56,
+    REFLECTION = 14,
+    TITLE_Y = 152,
+    DETAIL_Y = 169,
+    POINTER_MID = POINTER_Y + COVER_TOP + COVER / 2,
+    LETTERS_TOP = POINTER_MID - BAND_HEIGHT / 2,
+    TEXT_LEFT = 16,
+    RIDGE_FIRST = 3,
+    RIDGE_SECOND = 6,
+    TEXT_GONE = MOTION_ONE / 3,
+    DARK_BAND = 128
 };
+
+static const Color WHITE = COLOR_RGB(0xFF, 0xFF, 0xFF);
+static const Color BLACK = COLOR_RGB(0x00, 0x00, 0x00);
 
 static const char LETTERS[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
 
@@ -117,6 +137,11 @@ bool shelf_animating(const Shelf *shelf, uint32_t now_ms)
            now_ms < shelf->letters_until_ms + 50;
 }
 
+static uint8_t fade_of(int amount, int whole)
+{
+    return (uint8_t)(amount * COLOR_ALPHA_OPAQUE / whole);
+}
+
 static int openness(int32_t distance)
 {
     int32_t away = distance < 0 ? -distance : distance;
@@ -148,8 +173,8 @@ static void uppercase(const char *text, char *out, size_t capacity)
 static void draw_closed(Canvas *canvas, const ShelfSpine *spine, int top, uint8_t alpha)
 {
     Color ink = draw_fade(spine->color, text_on(spine->color), alpha);
-    DrawText title = {.font = &FONT_FOSIOS_REGULAR_11, .color = ink, .max_width = 130};
-    draw_text(canvas, title, (Point){10, top + 15}, spine->album.title);
+    DrawText title = {.font = &FONT_FOSIOS_REGULAR_11, .color = ink, .max_width = 124};
+    draw_text(canvas, title, (Point){TEXT_LEFT, top + 15}, spine->album.title);
     char artist[CATALOG_TEXT_BYTES];
     uppercase(spine->album.artist, artist, sizeof artist);
     DrawText right = {
@@ -157,17 +182,61 @@ static void draw_closed(Canvas *canvas, const ShelfSpine *spine, int top, uint8_
     draw_text(canvas, right, (Point){230, top + 15}, artist);
 }
 
-static void draw_open(Canvas *canvas, const ShelfSpine *spine, int top, ShelfLook look,
-                      uint8_t alpha)
+static void draw_case(Canvas *canvas, ShelfLook look, int top, int open)
+{
+    int width = COVER * open / MOTION_ONE;
+    if (width < 2) {
+        return;
+    }
+    int turn = TURN + (EDGE_TURN - TURN) * (MOTION_ONE - open) / MOTION_ONE;
+    int left = CASE_LEFT + HINGE;
+    int cover_top = top + COVER_TOP;
+    Quad face = {.left = left,
+                 .width = width,
+                 .left_top = cover_top,
+                 .left_height = COVER,
+                 .right_top = cover_top + turn / 2,
+                 .right_height = COVER - turn};
+    Color plastic = draw_fade(look.palette->sel_bg, look.palette->sel_ink, 3);
+    Quad hinge = {.left = CASE_LEFT,
+                  .width = HINGE,
+                  .left_top = cover_top - 2,
+                  .left_height = COVER + 4,
+                  .right_top = cover_top - 1,
+                  .right_height = COVER + 2};
+    image_fill_quad(canvas, hinge, plastic);
+    Color ridge = draw_fade(look.palette->sel_bg, look.palette->sel_ink, 6);
+    canvas_fill_rect(canvas, (Rect){CASE_LEFT + RIDGE_FIRST, cover_top + 2, 1, COVER - 4}, ridge);
+    canvas_fill_rect(canvas, (Rect){CASE_LEFT + RIDGE_SECOND, cover_top + 2, 1, COVER - 4}, ridge);
+    if (look.cover.present) {
+        QuadLight light = {COLOR_LIGHT_FULL, (uint16_t)(COLOR_LIGHT_FULL * 3 / 4)};
+        image_draw_quad_lit(canvas, look.cover.image, face, light);
+        QuadLight shine = {COLOR_LIGHT_FULL / 3, COLOR_LIGHT_FULL / 4};
+        if (color_luminance(look.palette->sel_bg) < DARK_BAND) {
+            image_draw_reflection(canvas, look.cover.image, face, shine, REFLECTION);
+        }
+    } else {
+        image_fill_quad(canvas, face, look.cover.placeholder);
+    }
+    int right = left + width - 1;
+    draw_line(canvas, (Point){left, cover_top - 1}, (Point){right, cover_top + turn / 2 - 1},
+              ridge);
+    draw_line(canvas, (Point){left, cover_top + COVER},
+              (Point){right, cover_top + turn / 2 + COVER - turn}, plastic);
+    draw_line(canvas, (Point){right, cover_top + turn / 2},
+              (Point){right, cover_top + turn / 2 + COVER - turn - 1}, plastic);
+}
+
+static void draw_open(Canvas *canvas, const ShelfSpine *spine, int top, ShelfLook look, int open)
 {
     const Palette *palette = look.palette;
-    if (alpha > 200) {
-        cover_draw(canvas, look.cover, (Point){38, top + 33}, 20, palette->sel_bg);
-    }
+    uint8_t alpha = fade_of(open, MOTION_ONE);
+    draw_case(canvas, look, top, open);
     DrawText title = {.font = &FONT_FOSIOS_MEDIUM_15,
                       .color = draw_fade(palette->sel_bg, palette->sel_ink, alpha),
-                      .max_width = 150};
-    draw_text(canvas, title, (Point){76, top + 30}, spine->album.title);
+                      .align = DRAW_CENTER,
+                      .max_width = 220};
+    draw_text(canvas, title, (Point){SCREEN_WIDTH / 2, top + TITLE_Y}, spine->album.title);
     char year[8] = "";
     if (spine->album.year != 0) {
         StringBuilder builder = string_builder_make(year, sizeof year);
@@ -177,8 +246,21 @@ static void draw_open(Canvas *canvas, const ShelfSpine *spine, int top, ShelfLoo
     catalog_join(detail, sizeof detail, spine->album.artist, year);
     DrawText line = {.font = &FONT_FOSIOS_REGULAR_11,
                      .color = draw_fade(palette->sel_bg, palette->sel_mute, alpha),
-                     .max_width = 150};
-    draw_text(canvas, line, (Point){76, top + 47}, detail);
+                     .align = DRAW_CENTER,
+                     .max_width = 220};
+    draw_text(canvas, line, (Point){SCREEN_WIDTH / 2, top + DETAIL_Y}, detail);
+}
+
+static void draw_case_spine(Canvas *canvas, Color body, int top, int height)
+{
+    canvas_fill_rect(canvas, (Rect){0, top, SCREEN_WIDTH, height}, body);
+    canvas_fill_rect(canvas, (Rect){0, top, SCREEN_WIDTH, 1}, draw_fade(body, WHITE, 4));
+    canvas_fill_rect(canvas, (Rect){0, top + height - 1, SCREEN_WIDTH, 1},
+                     draw_fade(body, BLACK, 7));
+    canvas_fill_rect(canvas, (Rect){0, top + 1, HINGE, height - 2}, draw_fade(body, BLACK, 5));
+    Color ridge = draw_fade(body, WHITE, 3);
+    canvas_fill_rect(canvas, (Rect){RIDGE_FIRST, top + 3, 1, height - 6}, ridge);
+    canvas_fill_rect(canvas, (Rect){RIDGE_SECOND, top + 3, 1, height - 6}, ridge);
 }
 
 static void draw_spine(Canvas *canvas, const Shelf *shelf, int index, ShelfLook look)
@@ -192,20 +274,26 @@ static void draw_spine(Canvas *canvas, const Shelf *shelf, int index, ShelfLook 
         return;
     }
     Canvas clipped = canvas_clipped(canvas, (Rect){0, top < TOP ? TOP : top, SCREEN_WIDTH, height});
-    uint8_t alpha = (uint8_t)(open * 255 / MOTION_ONE);
-    Color fill = draw_fade(spine->color, look.palette->sel_bg, alpha);
-    canvas_fill_rect(&clipped, (Rect){0, top, SCREEN_WIDTH, height}, fill);
-    if (alpha < 255) {
-        draw_closed(&clipped, spine, top, (uint8_t)(255 - alpha));
+    Color fill = draw_fade(spine->color, look.palette->sel_bg, fade_of(open, MOTION_ONE));
+    if (open < MOTION_ONE / 2) {
+        draw_case_spine(&clipped, fill, top, height);
+    } else {
+        canvas_fill_rect(&clipped, (Rect){0, top, SCREEN_WIDTH, height}, fill);
     }
-    if (alpha > 0) {
-        draw_open(&clipped, spine, top, look, alpha);
+    if (open < TEXT_GONE) {
+        draw_closed(&clipped, spine, top, fade_of(TEXT_GONE - open, TEXT_GONE));
+    }
+    if (open > 0) {
+        if (index != shelf->list.selected) {
+            look.cover = (CoverArt){.present = false, .placeholder = spine->color};
+        }
+        draw_open(&clipped, spine, top, look, open);
     }
 }
 
 static void draw_letters(Canvas *canvas, const Shelf *shelf, const Palette *palette)
 {
-    canvas_fill_rect(canvas, (Rect){0, POINTER_Y, SCREEN_WIDTH, BAND_HEIGHT}, palette->sel_bg);
+    canvas_fill_rect(canvas, (Rect){0, LETTERS_TOP, SCREEN_WIDTH, BAND_HEIGHT}, palette->sel_bg);
     for (int letter = 0; letter < SHELF_LETTER_COUNT; letter++) {
         int32_t distance = letter * MOTION_ONE - shelf->letter_position;
         int x = SCREEN_WIDTH / 2 + (int)(distance * LETTER_PITCH / MOTION_ONE);
@@ -218,9 +306,9 @@ static void draw_letters(Canvas *canvas, const Shelf *shelf, const Palette *pale
         DrawText style = {.font = near ? &FONT_FOSIOS_MEDIUM_24 : &FONT_FOSIOS_MEDIUM_15,
                           .color = present ? palette->sel_ink : palette->sel_mute,
                           .align = DRAW_CENTER};
-        draw_text(canvas, style, (Point){x, POINTER_Y + 42}, text);
+        draw_text(canvas, style, (Point){x, LETTERS_TOP + 42}, text);
     }
-    draw_pointer_down(canvas, (Point){120, POINTER_Y + 12}, 6, palette->acc);
+    draw_pointer_down(canvas, (Point){120, LETTERS_TOP + 12}, 6, palette->acc);
 }
 
 void shelf_draw(Canvas *canvas, const Shelf *shelf, ShelfLook look)
@@ -237,7 +325,7 @@ void shelf_draw(Canvas *canvas, const Shelf *shelf, ShelfLook look)
     for (int index = shelf->window_first; index < shelf->window_first + SHELF_WINDOW; index++) {
         draw_spine(&below, shelf, index, look);
     }
-    draw_pointer_right(canvas, (Point){7, POINTER_Y + 33}, 7, palette->acc);
+    draw_pointer_right(canvas, (Point){7, POINTER_MID}, 7, palette->acc);
     if (look.now_ms < shelf->letters_until_ms) {
         draw_letters(canvas, shelf, palette);
     }

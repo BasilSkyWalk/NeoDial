@@ -3,6 +3,7 @@
 #include <stddef.h>
 
 #include "app/startup.h"
+#include "core/i18n.h"
 #include "core/resident.h"
 #include "core/string_builder.h"
 #include "dsp/click.h"
@@ -44,6 +45,7 @@
 #include "hal/clock.h"
 #include "hal/display.h"
 #include "hal/input.h"
+#include "hal/language.h"
 #include "hal/power.h"
 #include "hal/system.h"
 #include "hal/time.h"
@@ -54,6 +56,12 @@
 enum {
     SCREEN_WIDTH = HAL_DISPLAY_SHORT_SIDE,
     SCREEN_HEIGHT = HAL_DISPLAY_LONG_SIDE,
+    EASE_ONE = 1024,
+    FULL_TURN_CENTIDEGREES = 36000,
+    INTRO_SPIN_MS = 720,
+    INTRO_PRESS_MS = 160,
+    INTRO_PRESS_PIXELS = 4,
+    INTRO_DROP_MS = 340,
     STRIP_HEIGHT = 32,
     SEND_ROWS = 4,
     SCREEN_ON_CLOCK_MHZ = 200,
@@ -146,6 +154,8 @@ typedef struct FosiosApp {
     SpokenList shows;
     SpokenList episodes;
     bool summaries_stale;
+    bool intro;
+    uint32_t intro_started_ms;
     Slide slide;
     Toast toast;
     uint32_t volume_until_ms;
@@ -180,6 +190,7 @@ static uint32_t row_hashes[SCREEN_HEIGHT];
 static FrameDiff frame_diff;
 
 static void start_up(void);
+static void show_splash(const char *caption);
 
 ECHO_STARTUP_ENTRY const AppStartup APP_STARTUP = {
     .magic = APP_STARTUP_MAGIC, .start = start_up, .read_equalizer = equalizer_store_read_file};
@@ -1052,12 +1063,15 @@ static void follow_rings(void)
 
 static void power_off(void)
 {
+    show_splash("Turning off");
     ring_capture_flush(&app.capture, app.now_ms);
     listen_history_close(&app.history, app.now_ms);
     remember();
     settings_store_capture(&app.settings, playback());
     settings_store_save(&app.settings);
     player_save(&app.player);
+    hal_display_set_power(false);
+    app.lit = false;
     hal_power_off();
 }
 
@@ -1385,9 +1399,51 @@ static void draw_overlays(Canvas *canvas)
     }
 }
 
+static int ease_out(uint32_t elapsed_ms, uint32_t span_ms)
+{
+    int64_t left = EASE_ONE - (int64_t)elapsed_ms * EASE_ONE / span_ms;
+    return (int)(EASE_ONE - left * left * left / ((int64_t)EASE_ONE * EASE_ONE));
+}
+
+static int ease_in_out(uint32_t elapsed_ms, uint32_t span_ms)
+{
+    int64_t done = (int64_t)elapsed_ms * EASE_ONE / span_ms;
+    return (int)(done * done * (3 * EASE_ONE - 2 * done) / ((int64_t)EASE_ONE * EASE_ONE));
+}
+
+static void draw_intro(Canvas *canvas, uint32_t elapsed)
+{
+    int angle = 0;
+    int press = 0;
+    int drop = 0;
+    if (elapsed < INTRO_SPIN_MS) {
+        angle = ease_out(elapsed, INTRO_SPIN_MS) * FULL_TURN_CENTIDEGREES / EASE_ONE;
+    } else if (elapsed < INTRO_SPIN_MS + INTRO_PRESS_MS) {
+        uint32_t pressed = elapsed - INTRO_SPIN_MS;
+        uint32_t half = INTRO_PRESS_MS / 2;
+        uint32_t depth = pressed < half ? pressed : INTRO_PRESS_MS - pressed;
+        press = (int)(depth * INTRO_PRESS_PIXELS / half);
+    } else {
+        uint32_t falling = elapsed - INTRO_SPIN_MS - INTRO_PRESS_MS;
+        drop = ease_in_out(falling, INTRO_DROP_MS) * SCREEN_HEIGHT / EASE_ONE;
+    }
+    Canvas lowered = *canvas;
+    lowered.bounds.y -= drop;
+    lowered.clip.y -= drop;
+    lowered.clip = rect_intersection(lowered.clip, (Rect){0, 0, SCREEN_WIDTH, SCREEN_HEIGHT});
+    if (lowered.clip.width > 0 && lowered.clip.height > 0) {
+        chrome_splash(&lowered, app.palette, "", angle, press);
+    }
+}
+
 static void draw_frame(void *context, Canvas *canvas)
 {
     (void)context;
+    uint32_t intro_elapsed = app.now_ms - app.intro_started_ms;
+    if (app.intro && intro_elapsed < INTRO_SPIN_MS + INTRO_PRESS_MS) {
+        draw_intro(canvas, intro_elapsed);
+        return;
+    }
     int offset = slide_offset(&app.slide, SCREEN_WIDTH, app.now_ms);
     if (offset == 0) {
         draw_screen(canvas, top());
@@ -1397,6 +1453,9 @@ static void draw_frame(void *context, Canvas *canvas)
         draw_shifted(canvas, top(), offset * direction);
     }
     draw_overlays(canvas);
+    if (app.intro) {
+        draw_intro(canvas, intro_elapsed);
+    }
 }
 
 static void write_strip(void *context, Rect area, const Color *pixels)
@@ -1451,7 +1510,7 @@ static bool animating(void)
         lists_moving =
             lists_moving || lists[index]->position != lists[index]->selected * MOTION_ONE;
     }
-    return app.slide.active || app.home.position != rest || app.home.nudge != 0 || lists_moving ||
+    return app.intro || app.slide.active || app.home.position != rest || lists_moving ||
            shelf_animating(&app.shelf, app.now_ms) ||
            now_playing_animating(&app.now_playing, app.now_ms) ||
            (top() == SCREEN_RADIO &&
@@ -1852,18 +1911,31 @@ static void rescan_library(void)
     }
 }
 
+ECHO_STARTUP_CODE static void attach_english(void)
+{
+    const uint8_t *pack;
+    uint32_t size;
+    if (!hal_language_pack(LANGUAGE_ENGLISH, &pack, &size) || !i18n_attach(pack, size)) {
+        i18n_detach();
+    }
+}
+
 ECHO_STARTUP_CODE static void start_engine(void)
 {
+    attach_english();
     (void)card_files_prepare(NULL);
     settings_store_load(&app.settings);
     clock_store_start(&app.clock, &app.settings.settings, hal_clock_milliseconds());
     app.history.clock = &app.clock.clock;
+    app.prefs = prefs_load();
+    apply_look();
+    show_splash("");
     equalizer_store_load(&app.equalizer);
     library_store_open(&app.library);
     player_init(&app.player, &app.library.library);
     settings_store_restore_playback(&app.settings, &app.player, hal_clock_microseconds());
     player_restore(&app.player);
-    settings_store_apply_hardware(&app.settings.settings);
+    setup_apply_hardware(&app.settings.settings);
     equalizer_store_apply(&app.equalizer);
     cover_cache_open(&app.covers, &app.library.library);
     spoken_store_load(&app.spoken, &app.library.library);
@@ -1887,8 +1959,6 @@ ECHO_STARTUP_CODE static void start_up(void)
     hal_display_set_rotation(HAL_DISPLAY_PORTRAIT);
     input_init(&app.input);
     start_engine();
-    app.prefs = prefs_load();
-    apply_look();
     uint16_t shelf_folder = 0;
     app.books_present = spoken_shelf_folder(library(), SPOKEN_AUDIOBOOK, &shelf_folder);
     app.podcasts_present = spoken_shelf_folder(library(), SPOKEN_PODCAST, &shelf_folder);
@@ -1919,6 +1989,7 @@ void app_start(void)
 
 void app_step(void)
 {
+    hal_audio_service();
     app.now_ms = hal_clock_milliseconds();
     uint32_t elapsed = app.now_ms - app.last_frame_ms;
     app.last_frame_ms = app.now_ms;
@@ -1952,6 +2023,11 @@ void app_step(void)
         app.dirty = true;
     }
     follow_screen_timeout();
+    if (app.intro && (!app.display_on || app.now_ms - app.intro_started_ms >=
+                                             INTRO_SPIN_MS + INTRO_PRESS_MS + INTRO_DROP_MS)) {
+        app.intro = false;
+        app.dirty = true;
+    }
     if (app.display_on && (app.dirty || animating())) {
         app.dirty = false;
         prepare_screen(top());
@@ -1985,10 +2061,36 @@ int app_screen_depth(void)
     return app.depth;
 }
 
+typedef struct Notice {
+    const char *title;
+    const char *message;
+} Notice;
+
+static void draw_splash(void *context, Canvas *canvas)
+{
+    const Notice *notice = context;
+    chrome_splash(canvas, app.palette, notice->message, 0, 0);
+}
+
+static void show_splash(const char *caption)
+{
+    Notice notice = {.title = "", .message = caption};
+    frame_diff_forget(&frame_diff);
+    render_with((FrameDrawer){.draw = draw_splash, .context = &notice});
+}
+
+static void draw_notice(void *context, Canvas *canvas)
+{
+    const Notice *notice = context;
+    const Palette *palette = app.palette != NULL ? app.palette : palette_of(PALETTE_PAPER);
+    chrome_notice(canvas, palette, notice->title, notice->message);
+}
+
 void app_show_notice(const char *title, const char *message)
 {
-    (void)title;
-    show_toast(message);
+    Notice notice = {.title = title != NULL ? title : "",
+                     .message = message != NULL ? message : ""};
+    render_with((FrameDrawer){.draw = draw_notice, .context = &notice});
     app.dirty = true;
 }
 
@@ -1996,6 +2098,9 @@ void app_wake(void)
 {
     app.last_activity_ms = hal_clock_milliseconds();
     app.dirty = true;
+    if (!app.display_on) {
+        set_display(true);
+    }
 }
 
 void app_release_audio(void)
@@ -2061,6 +2166,12 @@ void app_request_rescan_if_music_changed(void)
 
 void app_show_splash(void)
 {
+    if (app.reduce_motion || !app.display_on) {
+        return;
+    }
+    app.intro = true;
+    app.intro_started_ms = hal_clock_milliseconds();
+    app.dirty = true;
 }
 
 bool app_charging(void)
