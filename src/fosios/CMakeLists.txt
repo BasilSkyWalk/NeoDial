@@ -9,10 +9,10 @@ add_library(fosios_app STATIC
     home.c
     home_view.c
     input.c
+    library_menu.c
     motion.c
     now_playing.c
     palette.c
-    playlists.c
     pointer_list.c
     prefs.c
     row_list.c

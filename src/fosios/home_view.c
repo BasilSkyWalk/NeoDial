@@ -28,8 +28,8 @@ enum {
 };
 
 static const char *const SOURCE_NAMES[HOME_SOURCE_COUNT] = {
-    [HOME_PLAYLISTS] = "Playlists", [HOME_SHELF] = "Shelf", [HOME_PLAYING] = "Playing",
-    [HOME_RADIO] = "Radio",         [HOME_BOOKS] = "Books", [HOME_PODCASTS] = "Podcasts",
+    [HOME_LIBRARY] = "Library",   [HOME_SHELF] = "Shelf", [HOME_PLAYING] = "Playing",
+    [HOME_RADIO] = "Radio",       [HOME_BOOKS] = "Books", [HOME_PODCASTS] = "Podcasts",
     [HOME_SETTINGS] = "Settings",
 };
 
@@ -154,38 +154,24 @@ static void settings_readout(const Readout *readout)
     settings_row(readout, 3, "Battery", settings->battery);
 }
 
-static void playlist_row(const Readout *readout, const PlaylistRow *row, int index)
+static void library_row(const Readout *readout, int row, const char *key, uint32_t count)
 {
-    const Palette *palette = readout->view->palette;
-    int baseline = 72 + index * 32;
-    canvas_fill_rect(readout->canvas, (Rect){16, baseline - 11, 4, 25}, faded(readout, row->color));
-    DrawText name = {.font = &FONT_INTER_REGULAR_12, .color = palette->ink, .max_width = 190};
-    text(readout, name, (Point){28, baseline}, row->name);
-    char detail[32];
-    StringBuilder builder = string_builder_make(detail, sizeof detail);
-    string_builder_append_unsigned(&builder, row->songs);
-    string_builder_append(&builder, " SONGS \xC2\xB7 ");
-    string_builder_append_unsigned(&builder, row->minutes);
-    string_builder_append(&builder, " MIN");
-    DrawText small = {.font = &FONT_FOSIOS_REGULAR_11, .color = palette->mute};
-    text(readout, small, (Point){28, baseline + 12}, detail);
+    char value[16];
+    StringBuilder builder = string_builder_make(value, sizeof value);
+    string_builder_append_unsigned(&builder, count);
+    settings_row(readout, row, key, value);
 }
 
-static void playlists_readout(const Readout *readout)
+static void library_readout(const Readout *readout)
 {
-    const HomePlaylists *playlists = &readout->view->playlists;
-    char heading[24];
-    StringBuilder builder = string_builder_make(heading, sizeof heading);
-    string_builder_append(&builder, "PLAYLISTS \xC2\xB7 ");
-    string_builder_append_unsigned(&builder, playlists->count);
-    label(readout, heading);
-    for (int index = 0; index < HOME_PLAYLIST_ROWS; index++) {
-        if (playlists->rows[index].valid) {
-            playlist_row(readout, &playlists->rows[index], index);
-        }
-    }
+    const LibraryTotals *totals = &readout->view->library;
+    label(readout, "LIBRARY");
+    library_row(readout, 0, "Songs", totals->songs);
+    library_row(readout, 1, "Artists", totals->artists);
+    library_row(readout, 2, "Albums", totals->albums);
+    library_row(readout, 3, "Playlists", totals->playlists);
     DrawText note = {.font = &FONT_FOSIOS_REGULAR_11, .color = readout->view->palette->mute};
-    text(readout, note, (Point){16, 180}, "EACH ONE IS ALSO A RADIO STATION");
+    text(readout, note, (Point){16, 180}, "PLUS GENRES AND FOLDERS");
 }
 
 static void radio_band(const Readout *readout, const HomeRadio *radio, int nearest)
@@ -308,8 +294,8 @@ static void draw_readout(const Readout *readout, HomeSource source)
     case HOME_SETTINGS:
         settings_readout(readout);
         return;
-    case HOME_PLAYLISTS:
-        playlists_readout(readout);
+    case HOME_LIBRARY:
+        library_readout(readout);
         return;
     case HOME_RADIO:
         radio_readout(readout);

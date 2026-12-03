@@ -22,7 +22,6 @@ typedef struct TrackRow {
 
 typedef struct TrackList {
     BrowseQuery query;
-    bool playlist;
     uint16_t cover_album;
     char title[CATALOG_TEXT_BYTES];
     char detail[CATALOG_TEXT_BYTES];
@@ -40,9 +39,6 @@ typedef struct TrackListLook {
 } TrackListLook;
 
 BrowseQuery tracklist_album_query(uint16_t album);
-BrowseQuery tracklist_playlist_query(uint16_t playlist);
 void tracklist_open_album(TrackList *list, const Library *library, uint16_t album);
-void tracklist_open_playlist(TrackList *list, const Library *library, uint16_t playlist);
 void tracklist_prepare(TrackList *list, const Library *library);
 void tracklist_draw(Canvas *canvas, const TrackList *list, TrackListLook look);
-uint32_t tracklist_minutes(const Library *library, BrowseQuery query, uint32_t count);

@@ -9,10 +9,10 @@ static void add(HomeSources *sources, HomeSource source, bool shown)
     }
 }
 
-HomeSources home_sources(bool playing, bool playlists, bool books, bool podcasts)
+HomeSources home_sources(bool playing, bool books, bool podcasts)
 {
     HomeSources sources = {.count = 0};
-    add(&sources, HOME_PLAYLISTS, playlists);
+    add(&sources, HOME_LIBRARY, true);
     add(&sources, HOME_SHELF, true);
     add(&sources, HOME_PLAYING, playing);
     add(&sources, HOME_RADIO, true);

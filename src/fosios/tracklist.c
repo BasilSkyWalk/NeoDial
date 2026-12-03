@@ -24,15 +24,7 @@ BrowseQuery tracklist_album_query(uint16_t album)
                          .artist = LIBRARY_NONE};
 }
 
-BrowseQuery tracklist_playlist_query(uint16_t playlist)
-{
-    return (BrowseQuery){.kind = BROWSE_PLAYLIST_TRACKS,
-                         .group = LIBRARY_PLAYLISTS,
-                         .subject = playlist,
-                         .artist = LIBRARY_NONE};
-}
-
-uint32_t tracklist_minutes(const Library *library, BrowseQuery query, uint32_t count)
+static uint32_t tracklist_minutes(const Library *library, BrowseQuery query, uint32_t count)
 {
     uint64_t total_ms = 0;
     uint32_t summed = count < TRACKLIST_MOST_SUMMED ? count : TRACKLIST_MOST_SUMMED;
@@ -69,7 +61,7 @@ static void open_query(TrackList *list, const Library *library, BrowseQuery quer
 void tracklist_open_album(TrackList *list, const Library *library, uint16_t album)
 {
     CatalogAlbum record = {.title = ""};
-    *list = (TrackList){.playlist = false, .cover_album = album};
+    *list = (TrackList){.cover_album = album};
     if (catalog_album(library, album, &record)) {
         StringBuilder title = string_builder_make(list->title, sizeof list->title);
         string_builder_append(&title, record.title);
@@ -81,21 +73,6 @@ void tracklist_open_album(TrackList *list, const Library *library, uint16_t albu
         catalog_join(list->detail, sizeof list->detail, record.artist, year);
     }
     open_query(list, library, tracklist_album_query(album));
-}
-
-void tracklist_open_playlist(TrackList *list, const Library *library, uint16_t playlist)
-{
-    LibraryGroup group;
-    *list = (TrackList){.playlist = true};
-    if (library_read_group(library, LIBRARY_PLAYLISTS, playlist, &group)) {
-        catalog_string(library, group.name, list->title, sizeof list->title);
-    }
-    StringBuilder detail = string_builder_make(list->detail, sizeof list->detail);
-    string_builder_append(&detail, "Playlist \xC2\xB7 in your order");
-    open_query(list, library, tracklist_playlist_query(playlist));
-    if (list->rows[TRACKLIST_ABOVE].valid) {
-        list->cover_album = list->rows[TRACKLIST_ABOVE].track.album;
-    }
 }
 
 void tracklist_prepare(TrackList *list, const Library *library)
@@ -171,7 +148,7 @@ void tracklist_draw(Canvas *canvas, const TrackList *list, TrackListLook look)
     canvas_clear(canvas, palette->bg);
     char label[32];
     StringBuilder builder = string_builder_make(label, sizeof label);
-    string_builder_append(&builder, list->playlist ? "PLAYLIST \xC2\xB7 " : "ALBUM \xC2\xB7 ");
+    string_builder_append(&builder, "ALBUM \xC2\xB7 ");
     string_builder_append_unsigned(&builder, (uint32_t)list->list.count);
     string_builder_append(&builder, list->list.count == 1 ? " TRACK" : " TRACKS");
     chrome_status(canvas, palette, label, look.battery_percent);

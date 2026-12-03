@@ -167,7 +167,7 @@ _Decide:_ holding a volume button does three jobs depending on context (seek, sk
 ### 5.3 Wheel speed
 
 - A click that arrives when at least 5 clicks have happened in the last 350 ms is **fast**.
-- On Radio and the Shelf, a fast click moves 2 steps.
+- On Radio and the Shelf, a fast click moves 2 steps. In the Library lists it moves 4 rows.
 - On the Shelf, fast clicks show the letter tab for 700 ms after the last fast click (section 7.4).
 
 ### 5.4 Motion
@@ -223,9 +223,9 @@ Home is the root. Every other screen is pushed from Home or from a screen above 
 ### 7.1 Home
 
 - **Selector**: a circle centred at (120, 430), radius 206, of which the top arc shows. Sources sit 30° apart. Labels at radius 176: the one under the pointer at 24 px in `ink`, its neighbours at 12 px in `mute`. Minor ticks every 7.5°, a major tick at each source, a thick end-stop past the first and last source. Orange pointer fixed at the top. A row of dots near the bottom shows position.
-- **Sources, in order**: Playlists · Shelf · Playing · Radio · Books · Podcasts · Settings.
+- **Sources, in order**: Library · Shelf · Playing · Radio · Books · Podcasts · Settings.
   - Playing appears only when a track is loaded.
-  - Playlists, Books and Podcasts appear only when the card has some.
+  - Books and Podcasts appear only when the card has some. Library is always there.
   - _Decide (phase 2):_ let people hide and reorder sources from Settings.
 - **Two clicks per source.** A single click nudges the scale 30% of the way and rests there, still on its source (OK opens it); a click back returns it. The second click in the same direction moves to the next source. The selector stops at the ends; it doesn't wrap.
 - **Readout** (top half, y 28–160) for the source under the pointer:
@@ -235,12 +235,12 @@ Home is the root. Every other screen is pushed from Home or from a screen above 
   | Playing | Square cover, title, artist · album, elapsed / length, format. Label: NOW PLAYING, NOW PLAYING · station name, or PAUSED. |
   | Radio | RADIO · ON AIR or TUNING, the station name large, the song on air and its artist, a small band with the needle and neighbouring station names. |
   | Shelf | The album where you left the Shelf, with its cover, play count and last played, and a strip of every album's colour with the current one taller. |
-  | Playlists | Each playlist with its colour bar, song count and length, and "EACH ONE IS ALSO A RADIO STATION". |
+  | Library | LIBRARY, the number of songs, artists, albums and playlists, and PLUS GENRES AND FOLDERS. |
   | Books / Podcasts | What's in progress and how far, or new episodes. |
   | Settings | Bluetooth, Equalizer, Sleep timer (counting down when set) and Battery. |
 
 - **The readout only changes once the pointer settles** (220 ms after the last click), fading in over 180 ms. While the pointer is away from the readout's source, the readout dims to 30%.
-- **OK** opens the source: Playlists → Playlists; Shelf → Shelf; Playing → Now Playing (and resumes if paused); Radio → Radio; Settings → Settings; Books / Podcasts → a toast until their screens are built.
+- **OK** opens the source: Library → Library; Shelf → Shelf; Playing → Now Playing (and resumes if paused); Radio → Radio; Settings → Settings; Books / Podcasts → a toast until their screens are built.
 - **On wake** the pointer rests on Playing, or Radio when nothing is loaded.
 
 ### 7.2 Radio
@@ -284,17 +284,25 @@ Home is the root. Every other screen is pushed from Home or from a screen above 
 - **OK** opens the album's track list.
 - Home remembers where you left the Shelf.
 
-### 7.5 Album and playlist track list
+### 7.5 Album track list
 
 - **Header**: square cover, title, "artist · year" (or "Playlist · in your order"), and "n TRACKS · m MIN · format".
 - **Rows**: track number, **song title first**, length on the right. An orange dot marks the one playing. Fixed pointer band at y 150.
-- **Order**: albums in disc then track number from the tags; playlists in file order. Never shuffled, never by file name unless the tags are missing.
+- **Order**: albums in disc then track number from the tags. Never shuffled, never by file name unless the tags are missing.
 - **OK** plays from the track under the pointer, opening Now Playing.
 
-### 7.6 Playlists
+### 7.6 Library
 
-- Every playlist the library found (`.m3u`, `.m3u8`), with its colour bar (from its first album's cover colour), name, song count and length. Fixed pointer list. A note at the bottom: FROM .M3U FILES ON THE CARD.
-- **OK** opens the playlist as a track list (7.5).
+Every way into the music, as plain lists in the same style as Settings (tall rows, fixed pointer band, orange triangle).
+
+- **Menu**: Songs, Artists, Album artists, Albums, Genres, Playlists, Folders, each with its count on the right (Folders has none). Label: LIBRARY.
+- **Lists below it**: Songs (every song, A–Z by title, "artist · album" and length), Artists / Album artists / Genres (name and "n ALBUMS"), Albums ("artist · year"), Playlists (name and "n SONGS", from `.m3u`/`.m3u8` files), and Folders, the card's own folders and files like a file manager (subfolders first with "n FOLDERS · n SONGS" and ›, then its files, named by file). A top folder that holds only one folder is skipped.
+- **Drilling in**: an artist, album artist or genre opens its albums; an album or playlist opens its songs; a folder opens its contents. Up to 8 levels deep.
+- **Back**: every list below the menu starts with a "‹ Back" row, and opens with the pointer on the first item under it. OK on Back returns one level, to where you were. Hold OK still goes home from anywhere.
+- **Label**: the list's name and count, e.g. ARTISTS · 30. **Hint**: OK PLAYS · HOLD OK FOR HOME on lists of songs, OK OPENS · HOLD OK FOR HOME otherwise.
+- **OK on a song** plays that list in order from that song and opens Now Playing (status ALBUM · title, PLAYLIST · name, FOLDER · name, or the list's name). OK on the song already playing just opens Now Playing.
+- The song playing is marked with an orange bar at the row's left edge.
+- **Fast spin** moves 4 rows per click.
 - Each playlist is also a Radio station (section 8.2).
 
 ### 7.7 Settings
@@ -468,10 +476,10 @@ Each milestone works in the simulator first (`neo-sim`, 240 × 320 upright, the 
 - Home with the selector, two clicks per source, springing back, the settle delay and fade, and readouts for Playing, Shelf, Settings.
 - Done when: every row of the controls table (5.2) does what it says, in the simulator and on the device.
 
-**M2: Now Playing, Shelf, track lists, Playlists** (echopod: E6; Dial: the rest)
+**M2: Now Playing, Shelf, track lists, Library** (echopod: E6; Dial: the rest)
 - Now Playing with cover, progress bar, preview, seeking.
 - Shelf with fixed pointer, album colours from the rescan, alphabet scale.
-- Album and playlist track lists, Playlists screen.
+- Album track lists, the Library (7.6).
 - Done when: a 500-album library scrolls at one album per click at full speed, the alphabet scale appears on fast spins, and every list puts the title first in tag order.
 
 **M3: Radio** (echopod: E7, E8, E9; Dial: the rest)

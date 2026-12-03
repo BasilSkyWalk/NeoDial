@@ -5,14 +5,13 @@
 
 #include "fosios/cover.h"
 #include "fosios/home.h"
+#include "fosios/library_menu.h"
 #include "fosios/palette.h"
-#include "fosios/playlists.h"
 #include "fosios/tuner.h"
 #include "gfx/canvas.h"
 
 enum {
     HOME_TEXT_BYTES = 64,
-    HOME_PLAYLIST_ROWS = 3,
     HOME_STRIP_ALBUMS = 104
 };
 
@@ -34,11 +33,6 @@ typedef struct HomeShelf {
     Color strip[HOME_STRIP_ALBUMS];
     CoverArt art;
 } HomeShelf;
-
-typedef struct HomePlaylists {
-    uint32_t count;
-    PlaylistRow rows[HOME_PLAYLIST_ROWS];
-} HomePlaylists;
 
 typedef struct HomeRadio {
     TunerBand band;
@@ -69,7 +63,7 @@ typedef struct HomeView {
     int battery_percent;
     HomePlaying playing;
     HomeShelf shelf;
-    HomePlaylists playlists;
+    LibraryTotals library;
     HomeRadio radio;
     HomeSpoken books;
     HomeSpoken podcasts;

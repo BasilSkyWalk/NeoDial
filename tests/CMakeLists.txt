@@ -7,6 +7,10 @@ foreach(fosios_test palette draw input motion home lists tuner setup)
     add_test(NAME test_${fosios_test} COMMAND test_${fosios_test})
 endforeach()
 
+add_executable(test_library test_library.c)
+target_link_libraries(test_library PRIVATE fosios_app fosios_hal_stubs echo_library_scan echo_options)
+add_test(NAME test_library COMMAND test_library)
+
 add_executable(test_radio test_radio.c)
 target_link_libraries(test_radio PRIVATE fosios_radio echo_options)
 add_test(NAME test_radio COMMAND test_radio)

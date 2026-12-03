@@ -5,20 +5,21 @@
 static Home playing_home(void)
 {
     Home home;
-    home_init(&home, home_sources(true, true, false, false), HOME_PLAYING, 0);
+    home_init(&home, home_sources(true, false, false), HOME_PLAYING, 0);
     return home;
 }
 
 static void sources_follow_the_spec_order_and_hide_what_is_missing(void)
 {
-    HomeSources all = home_sources(true, true, true, true);
+    HomeSources all = home_sources(true, true, true);
     CHECK_EQUAL(7, all.count);
-    CHECK_EQUAL(HOME_PLAYLISTS, all.list[0]);
+    CHECK_EQUAL(HOME_LIBRARY, all.list[0]);
     CHECK_EQUAL(HOME_SETTINGS, all.list[6]);
-    HomeSources bare = home_sources(false, false, false, false);
-    CHECK_EQUAL(3, bare.count);
-    CHECK_EQUAL(HOME_SHELF, bare.list[0]);
-    CHECK_EQUAL(HOME_RADIO, bare.list[1]);
+    HomeSources bare = home_sources(false, false, false);
+    CHECK_EQUAL(4, bare.count);
+    CHECK_EQUAL(HOME_LIBRARY, bare.list[0]);
+    CHECK_EQUAL(HOME_SHELF, bare.list[1]);
+    CHECK_EQUAL(HOME_RADIO, bare.list[2]);
 }
 
 static void one_click_nudges_but_does_not_change_the_source(void)
@@ -68,7 +69,7 @@ static void the_selector_stops_at_the_ends(void)
     for (uint32_t click = 0; click < 30; click++) {
         home_turn(&home, -1, 400 + click * 10);
     }
-    CHECK_EQUAL(HOME_PLAYLISTS, home.selected);
+    CHECK_EQUAL(HOME_LIBRARY, home.selected);
 }
 
 static void clicks_past_the_end_do_not_nudge(void)
@@ -111,14 +112,14 @@ static void waking_points_at_playing_or_radio(void)
     CHECK_EQUAL(HOME_PLAYING, home_wake_source(true));
     CHECK_EQUAL(HOME_RADIO, home_wake_source(false));
     Home home;
-    home_init(&home, home_sources(false, false, false, false), HOME_PLAYING, 0);
+    home_init(&home, home_sources(false, false, false), HOME_PLAYING, 0);
     CHECK_EQUAL(HOME_RADIO, home.selected);
 }
 
 static void a_source_that_disappears_moves_the_pointer_to_radio(void)
 {
     Home home = playing_home();
-    home_set_sources(&home, home_sources(false, true, false, false));
+    home_set_sources(&home, home_sources(false, false, false));
     CHECK_EQUAL(HOME_RADIO, home.selected);
     CHECK_EQUAL(2 * MOTION_ONE, home.position);
 }
