@@ -15,8 +15,8 @@ enum {
     OPENING = 154,
     TOP = 26,
     BOTTOM = 320,
-    LETTER_PITCH = 24,
-    BAND_HEIGHT = 66,
+    TAB_SIZE = 30,
+    TAB_LEFT = 16,
     HINGE = 9,
     COVER = 112,
     CASE_LEFT = (SCREEN_WIDTH - HINGE - COVER) / 2,
@@ -27,40 +27,24 @@ enum {
     TITLE_Y = 152,
     DETAIL_Y = 169,
     POINTER_MID = POINTER_Y + COVER_TOP + COVER / 2,
-    LETTERS_TOP = POINTER_MID - BAND_HEIGHT / 2,
+    STAGE_BOTTOM = POINTER_Y + SPINE + OPENING,
+    STAGE_TURN = MOTION_ONE / 3,
     TEXT_LEFT = 16,
     RIDGE_FIRST = 3,
     RIDGE_SECOND = 6,
-    TEXT_GONE = MOTION_ONE / 3,
     DARK_BAND = 128
 };
 
 static const Color WHITE = COLOR_RGB(0xFF, 0xFF, 0xFF);
 static const Color BLACK = COLOR_RGB(0x00, 0x00, 0x00);
 
-static const char LETTERS[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
-
-int shelf_letter_of(const char *title)
+char shelf_letter_of(const char *title)
 {
     char first = title[0];
     if (first >= 'a' && first <= 'z') {
         first = (char)(first - 32);
     }
-    return first >= 'A' && first <= 'Z' ? first - 'A' : 0;
-}
-
-static void mark_letters(Shelf *shelf, const Library *library)
-{
-    uint32_t count = (uint32_t)shelf->list.count;
-    shelf->letters_present = 0;
-    for (uint32_t position = 0; position < count; position++) {
-        uint16_t album;
-        CatalogAlbum record;
-        if (catalog_index_at(library, shelf->query, position, &album) &&
-            catalog_album(library, album, &record)) {
-            shelf->letters_present |= 1u << shelf_letter_of(record.title);
-        }
-    }
+    return first >= 'A' && first <= 'Z' ? first : '#';
 }
 
 void shelf_open(Shelf *shelf, const Library *library, const AlbumColors *colors, int selected)
@@ -69,10 +53,7 @@ void shelf_open(Shelf *shelf, const Library *library, const AlbumColors *colors,
     pointer_list_init(&shelf->list, (int)catalog_count(library, shelf->query), selected);
     shelf->window_first = -SHELF_WINDOW;
     shelf->letters_until_ms = 0;
-    mark_letters(shelf, library);
     shelf_prepare(shelf, library, colors);
-    shelf->letter_position =
-        shelf_letter_of(shelf->spines[SHELF_WINDOW_ABOVE].album.title) * MOTION_ONE;
 }
 
 void shelf_turn(Shelf *shelf, int direction, bool fast, uint32_t now_ms)
@@ -95,11 +76,6 @@ static const ShelfSpine *spine_at(const Shelf *shelf, int index)
 void shelf_update(Shelf *shelf, uint32_t fraction)
 {
     pointer_list_update(&shelf->list, fraction);
-    const ShelfSpine *spine = spine_at(shelf, shelf->list.selected);
-    if (spine != NULL) {
-        int32_t target = shelf_letter_of(spine->album.title) * MOTION_ONE;
-        shelf->letter_position = motion_approach(shelf->letter_position, target, fraction);
-    }
 }
 
 void shelf_prepare(Shelf *shelf, const Library *library, const AlbumColors *colors)
@@ -137,23 +113,6 @@ bool shelf_animating(const Shelf *shelf, uint32_t now_ms)
            now_ms < shelf->letters_until_ms + 50;
 }
 
-static uint8_t fade_of(int amount, int whole)
-{
-    return (uint8_t)(amount * DRAW_OPAQUE / whole);
-}
-
-static int openness(int32_t distance)
-{
-    int32_t away = distance < 0 ? -distance : distance;
-    return away >= MOTION_ONE ? 0 : (int)(MOTION_ONE - away);
-}
-
-static int spine_top(int32_t distance)
-{
-    int32_t shift = distance > 0 ? (distance < MOTION_ONE ? distance : MOTION_ONE) : 0;
-    return POINTER_Y + (int)(distance * PITCH / MOTION_ONE) + (int)(shift * OPENING / MOTION_ONE);
-}
-
 static Color text_on(Color background)
 {
     return color_luminance(background) > 140 ? COLOR_RGB(0x1C, 0x1B, 0x19)
@@ -170,9 +129,9 @@ static void uppercase(const char *text, char *out, size_t capacity)
     }
 }
 
-static void draw_closed(Canvas *canvas, const ShelfSpine *spine, int top, uint8_t alpha)
+static void draw_closed(Canvas *canvas, const ShelfSpine *spine, int top)
 {
-    Color ink = draw_fade(spine->color, text_on(spine->color), alpha);
+    Color ink = text_on(spine->color);
     DrawText title = {.font = &FONT_FOSIOS_REGULAR_12, .color = ink, .max_width = 124};
     draw_text(canvas, title, (Point){TEXT_LEFT, top + 15}, spine->album.title);
     char artist[CATALOG_TEXT_BYTES];
@@ -227,13 +186,14 @@ static void draw_case(Canvas *canvas, ShelfLook look, int top, int open)
               (Point){right, cover_top + turn / 2 + COVER - turn - 1}, plastic);
 }
 
-static void draw_open(Canvas *canvas, const ShelfSpine *spine, int top, ShelfLook look, int open)
+static void draw_stage(Canvas *canvas, const ShelfSpine *spine, ShelfLook look, int open)
 {
     const Palette *palette = look.palette;
-    uint8_t alpha = fade_of(open, MOTION_ONE);
+    int top = POINTER_Y;
+    canvas_fill_rect(canvas, (Rect){0, top, SCREEN_WIDTH, STAGE_BOTTOM - top}, palette->sel_bg);
     draw_case(canvas, look, top, open);
     DrawText title = {.font = &FONT_FOSIOS_MEDIUM_15,
-                      .color = draw_fade(palette->sel_bg, palette->sel_ink, alpha),
+                      .color = palette->sel_ink,
                       .align = DRAW_CENTER,
                       .max_width = 220};
     draw_text(canvas, title, (Point){SCREEN_WIDTH / 2, top + TITLE_Y}, spine->album.title);
@@ -245,7 +205,7 @@ static void draw_open(Canvas *canvas, const ShelfSpine *spine, int top, ShelfLoo
     char detail[CATALOG_TEXT_BYTES];
     catalog_join(detail, sizeof detail, spine->album.artist, year);
     DrawText line = {.font = &FONT_FOSIOS_REGULAR_12,
-                     .color = draw_fade(palette->sel_bg, palette->sel_mute, alpha),
+                     .color = palette->sel_mute,
                      .align = DRAW_CENTER,
                      .max_width = 220};
     draw_text(canvas, line, (Point){SCREEN_WIDTH / 2, top + DETAIL_Y}, detail);
@@ -263,52 +223,39 @@ static void draw_case_spine(Canvas *canvas, Color body, int top, int height)
     canvas_fill_rect(canvas, (Rect){RIDGE_SECOND, top + 3, 1, height - 6}, ridge);
 }
 
-static void draw_spine(Canvas *canvas, const Shelf *shelf, int index, ShelfLook look)
+static void draw_spine(Canvas *canvas, const Shelf *shelf, int index)
 {
     const ShelfSpine *spine = spine_at(shelf, index);
-    int32_t distance = pointer_list_offset(&shelf->list, index);
-    int open = openness(distance);
-    int top = spine_top(distance);
-    int height = SPINE + OPENING * open / MOTION_ONE;
-    if (spine == NULL || top > BOTTOM || top + height < TOP) {
+    if (spine == NULL) {
         return;
     }
-    Canvas clipped = canvas_clipped(canvas, (Rect){0, top < TOP ? TOP : top, SCREEN_WIDTH, height});
-    Color fill = draw_fade(spine->color, look.palette->sel_bg, fade_of(open, MOTION_ONE));
-    if (open < MOTION_ONE / 2) {
-        draw_case_spine(&clipped, fill, top, height);
+    int32_t distance = pointer_list_offset(&shelf->list, index);
+    int top;
+    Rect room;
+    if (distance < 0) {
+        top = POINTER_Y + (int)(distance * PITCH / MOTION_ONE);
+        room = (Rect){0, TOP, SCREEN_WIDTH, POINTER_Y - TOP};
+    } else if (distance > 0) {
+        top = STAGE_BOTTOM + (int)((distance - MOTION_ONE) * PITCH / MOTION_ONE);
+        room = (Rect){0, STAGE_BOTTOM, SCREEN_WIDTH, BOTTOM - STAGE_BOTTOM};
     } else {
-        canvas_fill_rect(&clipped, (Rect){0, top, SCREEN_WIDTH, height}, fill);
+        return;
     }
-    if (open < TEXT_GONE) {
-        draw_closed(&clipped, spine, top, fade_of(TEXT_GONE - open, TEXT_GONE));
+    if (top > BOTTOM || top + SPINE < TOP) {
+        return;
     }
-    if (open > 0) {
-        if (index != shelf->list.selected) {
-            look.cover = (CoverArt){.present = false, .placeholder = spine->color};
-        }
-        draw_open(&clipped, spine, top, look, open);
-    }
+    Canvas clipped = canvas_clipped(canvas, room);
+    draw_case_spine(&clipped, spine->color, top, SPINE);
+    draw_closed(&clipped, spine, top);
 }
 
-static void draw_letters(Canvas *canvas, const Shelf *shelf, const Palette *palette)
+static void draw_letter_tab(Canvas *canvas, const ShelfSpine *spine, const Palette *palette)
 {
-    canvas_fill_rect(canvas, (Rect){0, LETTERS_TOP, SCREEN_WIDTH, BAND_HEIGHT}, palette->sel_bg);
-    for (int letter = 0; letter < SHELF_LETTER_COUNT; letter++) {
-        int32_t distance = letter * MOTION_ONE - shelf->letter_position;
-        int x = SCREEN_WIDTH / 2 + (int)(distance * LETTER_PITCH / MOTION_ONE);
-        if (x < -12 || x > SCREEN_WIDTH + 12) {
-            continue;
-        }
-        bool near = distance > -500 && distance < 500;
-        bool present = (shelf->letters_present >> letter & 1u) != 0;
-        char text[2] = {LETTERS[letter], '\0'};
-        DrawText style = {.font = near ? &FONT_FOSIOS_MEDIUM_24 : &FONT_FOSIOS_MEDIUM_15,
-                          .color = present ? palette->sel_ink : palette->sel_mute,
-                          .align = DRAW_CENTER};
-        draw_text(canvas, style, (Point){x, LETTERS_TOP + 42}, text);
-    }
-    draw_pointer_down(canvas, (Point){120, LETTERS_TOP + 12}, 6, palette->acc);
+    Rect tab = {TAB_LEFT, POINTER_MID - TAB_SIZE / 2, TAB_SIZE, TAB_SIZE};
+    draw_pill(canvas, tab, palette->acc);
+    char text[2] = {shelf_letter_of(spine->album.title), '\0'};
+    DrawText style = {.font = &FONT_FOSIOS_MEDIUM_15, .color = palette->bg, .align = DRAW_CENTER};
+    draw_text(canvas, style, (Point){TAB_LEFT + TAB_SIZE / 2, POINTER_MID + 6}, text);
 }
 
 void shelf_draw(Canvas *canvas, const Shelf *shelf, ShelfLook look)
@@ -323,10 +270,19 @@ void shelf_draw(Canvas *canvas, const Shelf *shelf, ShelfLook look)
     chrome_status(canvas, palette, label, look.battery_percent);
     Canvas below = canvas_clipped(canvas, (Rect){0, TOP, SCREEN_WIDTH, BOTTOM - TOP});
     for (int index = shelf->window_first; index < shelf->window_first + SHELF_WINDOW; index++) {
-        draw_spine(&below, shelf, index, look);
+        draw_spine(&below, shelf, index);
     }
+    const ShelfSpine *selected = spine_at(shelf, shelf->list.selected);
+    if (selected == NULL) {
+        return;
+    }
+    int32_t moving = pointer_list_offset(&shelf->list, shelf->list.selected);
+    int32_t away = moving < 0 ? -moving : moving;
+    int open =
+        MOTION_ONE - (int)((away > MOTION_ONE ? MOTION_ONE : away) * STAGE_TURN / MOTION_ONE);
+    draw_stage(canvas, selected, look, open);
     draw_pointer_right(canvas, (Point){7, POINTER_MID}, 7, palette->acc);
     if (look.now_ms < shelf->letters_until_ms) {
-        draw_letters(canvas, shelf, palette);
+        draw_letter_tab(canvas, selected, palette);
     }
 }
