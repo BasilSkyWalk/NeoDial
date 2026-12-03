@@ -1,5 +1,6 @@
 add_library(fosios_app STATIC
     app.c
+    awake.c
     catalog.c
     chrome.c
     cover.c

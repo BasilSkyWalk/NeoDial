@@ -307,7 +307,7 @@ Every way into the music, as plain lists in the same style as Settings (tall row
 
 ### 7.7 Settings
 
-- A fixed pointer list. Rows: **Radio stations** ("n of m on"), Equalizer, Sleep timer, Wheel clicks (Audible / Silent), Bluetooth, Battery (info only), then the engine's existing settings that still apply (screen timeout, brightness, Reduce motion, palette, typeface if more than one ships, date & time, rescan, about).
+- A fixed pointer list. Rows: **Radio stations** ("n of m on"), Equalizer, Sleep timer, Wheel clicks (Audible / Silent), Bluetooth, Battery (info only), then the engine's existing settings that still apply (screen timeout, Auto off, brightness, Reduce motion, palette, typeface if more than one ships, date & time, rescan, about).
 - **OK** changes the value under the pointer, or opens its screen.
 - **Sleep timer** cycles Off → 15 → 30 → 60 min. When it ends, playback pauses and a toast says so.
 
@@ -329,6 +329,9 @@ All four screens are fixed pointer lists whose first row is "‹ Back", with the
 ### 7.9 Screen off and wake
 
 - Screen off by the power button or the screen timeout. Music carries on.
+- **Dim first**: 5 s before the screen timeout (half the timeout if that is shorter) the backlight drops to the lowest brightness. Any key brings it straight back and still does its job.
+- **Auto off** (Off, 1, 5 or 10 min; default 5): turns the player off after that long with nothing playing and no key pressed. Never while playing or on USB power. A finished sleep timer pauses, so Auto off then turns the player off.
+- While the screen is off, screens don't animate and the board sleeps between key and audio checks.
 - While off: the wheel does nothing, OK plays and pauses, tapping vol ± changes volume, holding vol ± skips tracks.
 - **Never turn the player off while music is playing** (EchoPod's Auto off already behaves this way; keep it).
 - Waking always shows Home with the pointer on Playing. There is no unlock gesture.

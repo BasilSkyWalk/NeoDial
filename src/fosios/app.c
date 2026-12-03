@@ -19,6 +19,7 @@
 #include "engine/player.h"
 #include "engine/settings_store.h"
 #include "engine/spoken_store.h"
+#include "fosios/awake.h"
 #include "fosios/catalog.h"
 #include "fosios/chrome.h"
 #include "fosios/cover.h"
@@ -167,7 +168,9 @@ typedef struct FosiosApp {
     uint32_t volume_until_ms;
     uint32_t now_ms;
     uint32_t last_frame_ms;
-    uint32_t last_activity_ms;
+    Awake awake;
+    bool dimmed;
+    bool usb_power;
     uint32_t info_refreshed_ms;
     bool display_on;
     bool lit;
@@ -359,6 +362,7 @@ static void refresh_clock_and_battery(void)
         string_builder_append(&clock, "--:--");
     }
     HalBattery battery = hal_power_battery();
+    app.usb_power = battery.usb_power;
     app.view.battery_percent = battery.known ? battery.percent : -1;
     StringBuilder level =
         string_builder_make(app.view.settings.battery, sizeof app.view.settings.battery);
@@ -1082,8 +1086,18 @@ static void use_wanted_clock(void)
     }
 }
 
+static void set_dimmed(bool dimmed)
+{
+    if (app.dimmed == dimmed) {
+        return;
+    }
+    app.dimmed = dimmed;
+    hal_display_set_brightness(dimmed ? SETTINGS_BRIGHTNESS_MIN : app.settings.settings.brightness);
+}
+
 static void set_display(bool on)
 {
+    set_dimmed(false);
     app.display_on = on;
     hal_display_set_power(on);
     app.lit = on;
@@ -1314,7 +1328,8 @@ static void read_input(void)
     input_update(&app.input, app.now_ms);
     InputAction action;
     while (input_next(&app.input, &action)) {
-        app.last_activity_ms = app.now_ms;
+        awake_touch(&app.awake, app.now_ms);
+        set_dimmed(false);
         app.dirty = true;
         if (app.display_on && action.kind == INPUT_TURN && app.prefs.wheel_clicks) {
             hal_audio_click(CLICK_LEVEL);
@@ -1837,11 +1852,26 @@ static void update_screens(uint32_t fraction)
     pointer_list_update(&app.episodes_list.list, fraction);
 }
 
-static void follow_screen_timeout(void)
+static void follow_awake(void)
 {
-    uint32_t timeout = settings_screen_timeout_ms(&app.settings.settings);
-    if (app.display_on && timeout != 0 && app.now_ms - app.last_activity_ms > timeout) {
+    if (app.usb_power || playback().state == PLAYER_PLAYING) {
+        awake_busy(&app.awake, app.now_ms);
+    }
+    AwakeTimes times = {.screen_ms = settings_screen_timeout_ms(&app.settings.settings),
+                        .power_ms = settings_auto_off_ms(&app.settings.settings)};
+    switch (awake_step(&app.awake, times, app.display_on, app.now_ms)) {
+    case AWAKE_BRIGHT:
+        set_dimmed(false);
+        return;
+    case AWAKE_DIM:
+        set_dimmed(true);
+        return;
+    case AWAKE_SCREEN_OFF:
         set_display(false);
+        return;
+    case AWAKE_POWER_OFF:
+        power_off();
+        return;
     }
 }
 
@@ -2018,7 +2048,7 @@ ECHO_STARTUP_CODE static void start_up(void)
     uint32_t now_ms = hal_clock_milliseconds();
     app = (FosiosApp){.palette = palette_of(PALETTE_PAPER), .now_ms = now_ms, .dirty = true};
     app.last_frame_ms = now_ms;
-    app.last_activity_ms = now_ms;
+    awake_init(&app.awake, now_ms);
     frame_diff_init(&frame_diff, row_hashes, SCREEN_HEIGHT);
     app.display_on = true;
     app.depth = 1;
@@ -2075,7 +2105,9 @@ void app_step(void)
     }
     read_input();
     follow_seek(elapsed);
-    update_screens(motion_ease_fraction(elapsed, app.reduce_motion));
+    if (app.display_on) {
+        update_screens(motion_ease_fraction(elapsed, app.reduce_motion));
+    }
     follow_radio();
     follow_static();
     if (app.now_ms - app.info_refreshed_ms > INFO_REFRESH_MS) {
@@ -2089,7 +2121,7 @@ void app_step(void)
         rescan_library();
         app.dirty = true;
     }
-    follow_screen_timeout();
+    follow_awake();
     if (app.intro && (!app.display_on || app.now_ms - app.intro_started_ms >=
                                              INTRO_SPIN_MS + INTRO_PRESS_MS + INTRO_DROP_MS)) {
         app.intro = false;
@@ -2162,7 +2194,8 @@ void app_show_notice(const char *title, const char *message)
 
 void app_wake(void)
 {
-    app.last_activity_ms = hal_clock_milliseconds();
+    awake_touch(&app.awake, hal_clock_milliseconds());
+    set_dimmed(false);
     app.dirty = true;
     if (!app.display_on) {
         set_display(true);

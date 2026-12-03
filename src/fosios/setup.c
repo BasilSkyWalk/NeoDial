@@ -12,6 +12,7 @@ static const char *const ROW_NAMES[SETUP_ROW_COUNT] = {
     [SETUP_BLUETOOTH] = "Bluetooth",
     [SETUP_BATTERY] = "Battery",
     [SETUP_SCREEN_TIMEOUT] = "Screen timeout",
+    [SETUP_AUTO_OFF] = "Auto off",
     [SETUP_BRIGHTNESS] = "Brightness",
     [SETUP_REDUCE_MOTION] = "Reduce motion",
     [SETUP_PALETTE] = "Palette",
@@ -78,6 +79,17 @@ static void timeout_text(uint8_t option, StringBuilder *builder)
     }
 }
 
+static void auto_off_text(uint8_t option, StringBuilder *builder)
+{
+    uint32_t minutes = settings_auto_off_option_minutes(option);
+    if (minutes == 0) {
+        string_builder_append(builder, "Off");
+        return;
+    }
+    string_builder_append_unsigned(builder, minutes);
+    string_builder_append(builder, " min");
+}
+
 static void value_text(const Setup *setup, int index, StringBuilder *builder)
 {
     switch ((SetupRow)index) {
@@ -109,6 +121,9 @@ static void value_text(const Setup *setup, int index, StringBuilder *builder)
         return;
     case SETUP_SCREEN_TIMEOUT:
         timeout_text(setup->settings->settings.screen_timeout, builder);
+        return;
+    case SETUP_AUTO_OFF:
+        auto_off_text(setup->settings->settings.auto_off, builder);
         return;
     case SETUP_BRIGHTNESS:
         string_builder_append_unsigned(builder, setup->settings->settings.brightness);
@@ -183,6 +198,13 @@ static void next_timeout(Setup *setup)
     save_settings(setup);
 }
 
+static void next_auto_off(Setup *setup)
+{
+    Settings *settings = &setup->settings->settings;
+    settings->auto_off = (uint8_t)((settings->auto_off + 1) % AUTO_OFF_OPTION_COUNT);
+    save_settings(setup);
+}
+
 static void next_brightness(Setup *setup)
 {
     Settings *settings = &setup->settings->settings;
@@ -215,6 +237,9 @@ SetupResult setup_press(Setup *setup, int index)
         return SETUP_NOTHING;
     case SETUP_SCREEN_TIMEOUT:
         next_timeout(setup);
+        return SETUP_CHANGED;
+    case SETUP_AUTO_OFF:
+        next_auto_off(setup);
         return SETUP_CHANGED;
     case SETUP_BRIGHTNESS:
         next_brightness(setup);
