@@ -11,12 +11,13 @@ enum {
     SCREEN_WIDTH = 240,
     COVER_X = 120,
     COVER_Y = 128,
-    COVER_RADIUS = 58,
+    COVER_SIDE = 112,
     STEP_PIXELS = 130,
     TIMER_WIDTH = 120,
-    RING_BARS = 96,
-    RING_GAP = 6,
-    RING_LENGTH = 24,
+    BAR_LEFT = 12,
+    BAR_Y = 290,
+    BAR_WIDTH = 216,
+    BAR_HEIGHT = 2,
     SEEK_SLOW = 8,
     SEEK_MEDIUM = 20,
     SEEK_FAST = 40
@@ -99,47 +100,31 @@ static void track_detail(const CatalogTrack *track, char *buffer, size_t capacit
     catalog_join(buffer, capacity, pair, minutes);
 }
 
-static void draw_cover_at(Canvas *canvas, const NowPlaying *screen, int offset, NowPlayingLook look)
+static void draw_cover_at(Canvas *canvas, const NowPlaying *screen, int offset)
 {
     const NowPlayingTrack *entry = &screen->around[offset + NOW_PLAYING_LOOK_BACK];
     int32_t away = offset * MOTION_ONE - screen->preview_position;
     int32_t distance = away < 0 ? -away : away;
     int32_t shrink = distance > MOTION_ONE ? MOTION_ONE : distance;
-    int radius = COVER_RADIUS - (int)(COVER_RADIUS * 2 * shrink / (5 * MOTION_ONE));
+    int side = COVER_SIDE - (int)(COVER_SIDE * 2 * shrink / (5 * MOTION_ONE));
     int x = COVER_X + (int)(away * STEP_PIXELS / MOTION_ONE);
     if (x < -90 || x > SCREEN_WIDTH + 90) {
         return;
     }
-    cover_draw(canvas, entry->art, (Point){x, COVER_Y}, radius, look.palette->bg);
-    if (distance >= MOTION_ONE) {
-        return;
-    }
-    int played = -1;
-    if (offset == 0 && look.state.duration_ms > 0) {
-        played = (int)((uint64_t)look.state.position_ms * RING_BARS / look.state.duration_ms);
-    }
-    RingStyle ring = {.inner_radius = radius + RING_GAP,
-                      .bars = RING_BARS,
-                      .length = RING_LENGTH * radius / COVER_RADIUS,
-                      .played_bars = played,
-                      .ring = offset == 0 ? look.state.ring : NULL,
-                      .played = look.palette->ink,
-                      .unplayed = look.palette->faint,
-                      .playhead = look.palette->acc};
-    cover_ring_draw(canvas, (Point){x, COVER_Y}, ring);
+    cover_draw(canvas, entry->art, (Point){x, COVER_Y}, side);
 }
 
-static void draw_covers(Canvas *canvas, const NowPlaying *screen, NowPlayingLook look)
+static void draw_covers(Canvas *canvas, const NowPlaying *screen)
 {
     int centre =
         (screen->preview_position + (screen->preview_position < 0 ? -500 : 500)) / MOTION_ONE;
     for (int offset = centre - 1; offset <= centre + 1; offset++) {
         if (offset != centre && has_track(screen, offset)) {
-            draw_cover_at(canvas, screen, offset, look);
+            draw_cover_at(canvas, screen, offset);
         }
     }
     if (has_track(screen, centre)) {
-        draw_cover_at(canvas, screen, centre, look);
+        draw_cover_at(canvas, screen, centre);
     }
 }
 
@@ -216,10 +201,12 @@ static void draw_current_text(Canvas *canvas, const NowPlaying *screen, NowPlayi
     draw_text(canvas, line, (Point){120, 264}, detail);
     DrawText hint = {.font = &FONT_FOSIOS_REGULAR_11, .color = palette->acc, .align = DRAW_CENTER};
     if (screen->seeking != 0) {
-        draw_text(canvas, hint, (Point){120, 283}, "SPEEDS UP THE LONGER YOU HOLD");
-    } else if (look.state.ring != NULL && !ring_any_heard(look.state.ring)) {
-        draw_text(canvas, hint, (Point){120, 283}, "FIRST LISTEN \xC2\xB7 DRAWING AS IT PLAYS");
+        draw_text(canvas, hint, (Point){120, 281}, "SPEEDS UP THE LONGER YOU HOLD");
     }
+    ProgressStyle bar = {
+        .played = palette->ink, .unplayed = palette->faint, .playhead = palette->acc};
+    cover_progress_draw(canvas, (Rect){BAR_LEFT, BAR_Y, BAR_WIDTH, BAR_HEIGHT},
+                        look.state.position_ms, look.state.duration_ms, bar);
     char elapsed[12];
     char remaining[16] = "-";
     chrome_minutes_seconds(elapsed, look.state.position_ms);
@@ -249,7 +236,7 @@ void now_playing_draw(Canvas *canvas, const NowPlaying *screen, NowPlayingLook l
         draw_text(canvas, empty, (Point){120, 160}, "Nothing playing");
         return;
     }
-    draw_covers(canvas, screen, look);
+    draw_covers(canvas, screen);
     if (screen->preview != 0) {
         draw_pointer_down(canvas, (Point){120, 39}, 6, look.palette->acc);
         draw_preview_text(canvas, screen, look);

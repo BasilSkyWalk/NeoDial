@@ -62,12 +62,12 @@ static void label(const Readout *readout, const char *value)
     text(readout, style, (Point){LABEL_X, LABEL_BASELINE}, value);
 }
 
-static void cover(const Readout *readout, CoverArt art, Point centre, int radius)
+static void cover(const Readout *readout, CoverArt art, Point centre, int side)
 {
     if (readout->alpha < 128) {
         return;
     }
-    cover_draw(readout->canvas, art, centre, radius, readout->view->palette->bg);
+    cover_draw(readout->canvas, art, centre, side);
 }
 
 static void playing_readout(const Readout *readout)
@@ -75,7 +75,7 @@ static void playing_readout(const Readout *readout)
     const HomePlaying *playing = &readout->view->playing;
     const Palette *palette = readout->view->palette;
     label(readout, playing->playing ? "NOW PLAYING" : "PAUSED");
-    cover(readout, playing->art, (Point){50, 98}, 28);
+    cover(readout, playing->art, (Point){50, 98}, 56);
     DrawText title = {.font = &FONT_FOSIOS_MEDIUM_15, .color = palette->ink, .max_width = 124};
     text(readout, title, (Point){100, 90}, playing->title);
     DrawText detail = {.font = &FONT_FOSIOS_REGULAR_12, .color = palette->mute, .max_width = 124};
@@ -122,7 +122,7 @@ static void shelf_readout(const Readout *readout)
         text(readout, empty, (Point){16, 90}, "No albums on the card yet");
         return;
     }
-    cover(readout, shelf->art, (Point){46, 90}, 23);
+    cover(readout, shelf->art, (Point){46, 90}, 46);
     DrawText title = {.font = &FONT_FOSIOS_MEDIUM_15, .color = palette->ink, .max_width = 136};
     text(readout, title, (Point){88, 84}, shelf->title);
     DrawText detail = {.font = &FONT_FOSIOS_REGULAR_12, .color = palette->mute, .max_width = 136};

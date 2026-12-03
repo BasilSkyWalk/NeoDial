@@ -156,7 +156,7 @@ static void draw_row(Canvas *canvas, const TrackList *list, int index, TrackList
 static void draw_header(Canvas *canvas, const TrackList *list, TrackListLook look)
 {
     const Palette *palette = look.palette;
-    cover_draw(canvas, look.cover, (Point){36, 66}, 22, palette->bg);
+    cover_draw(canvas, look.cover, (Point){36, 66}, 44);
     DrawText title = {.font = &FONT_FOSIOS_MEDIUM_15, .color = palette->ink, .max_width = 150};
     draw_text(canvas, title, (Point){74, 60}, list->title);
     DrawText detail = {.font = &FONT_FOSIOS_REGULAR_12, .color = palette->mute, .max_width = 150};

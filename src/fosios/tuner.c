@@ -18,8 +18,8 @@ enum {
     MAJOR_EVERY = 5,
     CARD_X = 40,
     CARD_Y = 216,
-    CARD_RADIUS = 23,
-    CARD_BARS = 56,
+    CARD_SIDE = 46,
+    CARD_BAR_GAP = 5,
     NOISE_FRAME_MS = 50,
     ARC_Y = 452,
     ARC_RADIUS = 168,
@@ -255,20 +255,14 @@ static uint32_t noise_hash(int x, int y, uint32_t frame)
     return value ^ value >> 15;
 }
 
-static void draw_noise(Canvas *canvas, Point centre, int radius, uint32_t clarity, TunerLook look)
+static void draw_noise(Canvas *canvas, Point centre, int side, uint32_t clarity, TunerLook look)
 {
     uint8_t alpha = (uint8_t)((BAND_ONE - clarity) * 242 / BAND_ONE);
     uint32_t frame = look.now_ms / NOISE_FRAME_MS;
-    int top = centre.y - radius > canvas->clip.y ? centre.y - radius : canvas->clip.y;
-    int bottom = canvas->clip.y + canvas->clip.height;
-    bottom = centre.y + radius < bottom ? centre.y + radius : bottom - 1;
-    for (int y = top; y <= bottom; y++) {
-        for (int x = centre.x - radius; x <= centre.x + radius; x++) {
-            int dx = x - centre.x;
-            int dy = y - centre.y;
-            if (dx * dx + dy * dy > radius * radius) {
-                continue;
-            }
+    int left = centre.x - side / 2;
+    int top = centre.y - side / 2;
+    for (int y = top; y < top + side; y++) {
+        for (int x = left; x < left + side; x++) {
             uint8_t level = (uint8_t)(noise_hash(x / 2, y / 2, frame) >> 24);
             Color grain = draw_fade(look.palette->bg, look.palette->mute, level);
             canvas_blend_pixel(canvas, (Point){x, y}, grain, draw_alpha(alpha));
@@ -276,22 +270,16 @@ static void draw_noise(Canvas *canvas, Point centre, int radius, uint32_t clarit
     }
 }
 
-static void draw_card_ring(Canvas *canvas, const TunerSong *song, uint32_t clarity, TunerLook look)
+static void draw_card_progress(Canvas *canvas, const TunerSong *song, uint32_t clarity,
+                               TunerLook look)
 {
     const Palette *palette = look.palette;
     uint8_t alpha = alpha_of(clarity < 200 ? 200 : clarity);
-    int played = song->duration_ms > 0
-                     ? (int)((uint64_t)song->offset_ms * CARD_BARS / song->duration_ms)
-                     : -1;
-    RingStyle ring = {.inner_radius = CARD_RADIUS + 3,
-                      .bars = CARD_BARS,
-                      .length = 10,
-                      .played_bars = played,
-                      .ring = &song->ring,
-                      .played = draw_fade(palette->bg, palette->ink, alpha),
-                      .unplayed = draw_fade(palette->bg, palette->faint, alpha),
-                      .playhead = draw_fade(palette->bg, palette->acc, alpha)};
-    cover_ring_draw(canvas, (Point){CARD_X, CARD_Y}, ring);
+    ProgressStyle bar = {.played = draw_fade(palette->bg, palette->ink, alpha),
+                         .unplayed = draw_fade(palette->bg, palette->faint, alpha),
+                         .playhead = draw_fade(palette->bg, palette->acc, alpha)};
+    Rect area = {CARD_X - CARD_SIDE / 2, CARD_Y + CARD_SIDE / 2 + CARD_BAR_GAP, CARD_SIDE, 2};
+    cover_progress_draw(canvas, area, song->offset_ms, song->duration_ms, bar);
 }
 
 static void draw_card(Canvas *canvas, const Station *station, uint32_t clarity, TunerLook look)
@@ -300,12 +288,12 @@ static void draw_card(Canvas *canvas, const Station *station, uint32_t clarity, 
     const TunerSong *song = look.song;
     bool known = song != NULL && song->valid;
     CoverArt art = known ? song->art : (CoverArt){.placeholder = palette->faint};
-    cover_draw(canvas, art, (Point){CARD_X, CARD_Y}, CARD_RADIUS, palette->bg);
+    cover_draw(canvas, art, (Point){CARD_X, CARD_Y}, CARD_SIDE);
     if (clarity < BAND_ONE) {
-        draw_noise(canvas, (Point){CARD_X, CARD_Y}, CARD_RADIUS, clarity, look);
+        draw_noise(canvas, (Point){CARD_X, CARD_Y}, CARD_SIDE, clarity, look);
     }
     if (known) {
-        draw_card_ring(canvas, song, clarity, look);
+        draw_card_progress(canvas, song, clarity, look);
     }
     DrawText title = {.font = &FONT_FOSIOS_MEDIUM_15, .color = palette->ink, .max_width = 146};
     DrawText detail = {.font = &FONT_FOSIOS_REGULAR_12, .color = palette->mute, .max_width = 146};

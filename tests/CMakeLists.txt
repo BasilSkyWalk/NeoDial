@@ -11,10 +11,6 @@ add_executable(test_radio test_radio.c)
 target_link_libraries(test_radio PRIVATE fosios_radio echo_options)
 add_test(NAME test_radio COMMAND test_radio)
 
-add_executable(test_rings test_rings.c memory_files.c)
-target_link_libraries(test_rings PRIVATE fosios_rings echo_options)
-add_test(NAME test_rings COMMAND test_rings)
-
 add_executable(test_stations test_stations.c memory_files.c)
 target_link_libraries(test_stations PRIVATE fosios_radio echo_library_scan echo_options)
 add_test(NAME test_stations COMMAND test_stations)

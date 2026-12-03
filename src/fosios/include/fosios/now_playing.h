@@ -40,7 +40,6 @@ typedef struct NowPlayingState {
     uint32_t duration_ms;
     const char *context;
     const char *format;
-    const Ring *ring;
 } NowPlayingState;
 
 typedef struct NowPlayingLook {
