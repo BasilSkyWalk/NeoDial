@@ -20,6 +20,7 @@
 #include "engine/settings_store.h"
 #include "engine/spoken_store.h"
 #include "fosios/awake.h"
+#include "fosios/bt_probe.h"
 #include "fosios/catalog.h"
 #include "fosios/chrome.h"
 #include "fosios/cover.h"
@@ -95,6 +96,7 @@ typedef enum ScreenKind {
     SCREEN_BOOKS,
     SCREEN_PODCASTS,
     SCREEN_EPISODES,
+    SCREEN_BLUETOOTH,
     SCREEN_SOURCE
 } ScreenKind;
 
@@ -169,6 +171,8 @@ typedef struct FosiosApp {
     uint32_t now_ms;
     uint32_t last_frame_ms;
     Awake awake;
+    BtProbe bt_probe;
+    uint32_t bt_drawn_ms;
     bool dimmed;
     bool usb_power;
     uint32_t info_refreshed_ms;
@@ -599,12 +603,41 @@ static void open_stations(void)
     push(SCREEN_STATIONS);
 }
 
+static void open_bluetooth_probe(void)
+{
+    bt_probe_stop(&app.bt_probe);
+    bt_probe_start(&app.bt_probe, app.now_ms);
+    app.bt_drawn_ms = app.now_ms;
+    app.dirty = true;
+}
+
+static void follow_bluetooth_probe(void)
+{
+    if (!app.bt_probe.running) {
+        return;
+    }
+    if (top() != SCREEN_BLUETOOTH) {
+        bt_probe_stop(&app.bt_probe);
+        return;
+    }
+    bt_probe_step(&app.bt_probe, app.now_ms);
+    awake_touch(&app.awake, app.now_ms);
+    if (app.now_ms - app.bt_drawn_ms >= BT_PROBE_REDRAW_MS) {
+        app.bt_drawn_ms = app.now_ms;
+        app.dirty = true;
+    }
+}
+
 static void settings_ok(void)
 {
     Setup setup = setup_context();
     switch (setup_press(&setup, app.settings_list.list.selected)) {
     case SETUP_OPEN_STATIONS:
         open_stations();
+        break;
+    case SETUP_OPEN_BLUETOOTH:
+        open_bluetooth_probe();
+        push(SCREEN_BLUETOOTH);
         break;
     case SETUP_RESCAN_NOW:
         app.rescan_wanted = true;
@@ -1222,6 +1255,7 @@ static void turn(InputAction action)
     case SCREEN_EPISODES:
         row_list_turn(&app.episodes_list, action.direction);
         return;
+    case SCREEN_BLUETOOTH:
     case SCREEN_SOURCE:
         return;
     }
@@ -1272,6 +1306,9 @@ static void press_ok(void)
         return;
     case SCREEN_EPISODES:
         episodes_ok();
+        return;
+    case SCREEN_BLUETOOTH:
+        open_bluetooth_probe();
         return;
     case SCREEN_SOURCE:
         return;
@@ -1340,6 +1377,13 @@ static void read_input(void)
             act_in_the_dark(action);
         }
     }
+}
+
+static void draw_bluetooth(Canvas *canvas)
+{
+    BtProbeText text;
+    bt_probe_describe(&app.bt_probe, bt_probe_status(), app.now_ms, &text);
+    bt_probe_draw(canvas, app.palette, &text, app.view.battery_percent);
 }
 
 static void draw_placeholder(Canvas *canvas)
@@ -1459,6 +1503,9 @@ static void draw_screen(Canvas *canvas, ScreenKind screen)
     case SCREEN_PODCASTS:
     case SCREEN_EPISODES:
         draw_list_screen(canvas, screen);
+        return;
+    case SCREEN_BLUETOOTH:
+        draw_bluetooth(canvas);
         return;
     case SCREEN_SOURCE:
         draw_placeholder(canvas);
@@ -1829,6 +1876,7 @@ static void prepare_screen(ScreenKind screen)
     case SCREEN_EPISODES:
         row_list_prepare(&app.episodes_list, spoken_row, &app.episodes);
         return;
+    case SCREEN_BLUETOOTH:
     case SCREEN_SOURCE:
         return;
     }
@@ -2104,6 +2152,7 @@ void app_step(void)
         app.dirty = true;
     }
     read_input();
+    follow_bluetooth_probe();
     follow_seek(elapsed);
     if (app.display_on) {
         update_screens(motion_ease_fraction(elapsed, app.reduce_motion));

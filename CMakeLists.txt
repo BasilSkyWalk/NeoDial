@@ -5,6 +5,7 @@ project(fosios LANGUAGES C)
 set(ECHO_ENGINE_ONLY ON CACHE BOOL "FosiOS supplies its own interface" FORCE)
 set(ECHO_INTERFACE fosios_app CACHE STRING "The interface the engine's platforms link" FORCE)
 option(FOSIOS_BUILD_TESTS "Build the FosiOS host tests" ON)
+option(FOSIOS_BLUETOOTH_PROBE "Settings > Bluetooth opens a test screen that powers the module and shows its replies" OFF)
 
 add_subdirectory(engine)
 add_subdirectory(src/radio)

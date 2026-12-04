@@ -1,4 +1,5 @@
 #include "hal/audio.h"
+#include "hal/bluetooth.h"
 #include "hal/clock.h"
 #include "hal/display.h"
 #include "hal/storage.h"
@@ -169,4 +170,24 @@ HalAudioJack hal_audio_jack(void)
 HalAudioRefusal hal_audio_refusal(void)
 {
     return (HalAudioRefusal){0};
+}
+
+static HalBluetoothStatus bluetooth;
+
+void hal_bluetooth_set_power(bool on)
+{
+    bluetooth.state = on ? HAL_BLUETOOTH_STARTING : HAL_BLUETOOTH_OFF;
+}
+
+void hal_bluetooth_scan(void)
+{
+}
+
+void hal_bluetooth_service(void)
+{
+}
+
+const HalBluetoothStatus *hal_bluetooth_status(void)
+{
+    return &bluetooth;
 }
