@@ -5,7 +5,6 @@
 
 #include "app_internal.h"
 #include "app_screens.h"
-#include "bluetooth_link.h"
 #include "core/deadline.h"
 #include "core/draw_profile.h"
 #include "core/i18n.h"
@@ -15,6 +14,7 @@
 #include "core/resident.h"
 #include "core/string_builder.h"
 #include "default_theme.h"
+#include "engine/bluetooth_link.h"
 #include "engine/card_files.h"
 #include "engine/clock_store.h"
 #include "engine/cover_cache.h"
