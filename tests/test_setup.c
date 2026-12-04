@@ -119,6 +119,28 @@ static void toggles_flip_the_preferences(void)
     CHECK_EQUAL(SETUP_RESCAN_NOW, setup_press(&setup, SETUP_RESCAN));
 }
 
+static void auto_off_steps_through_its_choices(void)
+{
+    Stations stations = {.count = 0};
+    Prefs prefs = prefs_defaults();
+    SleepTimer sleep = {.choice = 0};
+    SettingsStore settings = {.settings = settings_defaults()};
+    EqualizerStore equalizer = {.choice = {.preset = EQUALIZER_PRESET_OFF}};
+    Setup setup = {.settings = &settings,
+                   .equalizer = &equalizer,
+                   .prefs = &prefs,
+                   .stations = &stations,
+                   .sleep = &sleep};
+    const char *const expected[] = {"1 min", "5 min", "10 min", "Off", "1 min"};
+    settings.settings.auto_off = 0;
+    for (int press = 0; press < 5; press++) {
+        CHECK_EQUAL(SETUP_CHANGED, setup_press(&setup, SETUP_AUTO_OFF));
+        ListRow row = {.valid = false};
+        CHECK(setup_row(&setup, SETUP_AUTO_OFF, &row));
+        CHECK(strcmp(row.value, expected[press]) == 0);
+    }
+}
+
 int main(void)
 {
     static const CheckCase cases[] = {
@@ -129,6 +151,7 @@ int main(void)
         the_sleep_timer_ends_once,
         every_row_has_a_name,
         toggles_flip_the_preferences,
+        auto_off_steps_through_its_choices,
     };
     return check_run(cases, (int)(sizeof cases / sizeof cases[0]));
 }
