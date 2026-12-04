@@ -115,8 +115,12 @@ void chrome_splash(Canvas *canvas, const Palette *palette, const char *caption,
     DrawPolar track = {SCREEN_WIDTH / 2, SPLASH_RING_Y, radius};
     draw_disc(canvas, draw_polar_point(track, dot_centidegrees), SPLASH_DOT_HALVES + 2 * press,
               palette->acc);
-    DrawText name = {.font = &FONT_FOSIOS_MEDIUM_24, .color = palette->ink, .align = DRAW_CENTER};
-    draw_text(canvas, name, (Point){SCREEN_WIDTH / 2, SPLASH_NAME_BASELINE}, CHROME_PRODUCT_NAME);
+    if (window_ready()) {
+        DrawText name = {
+            .font = &FONT_FOSIOS_MEDIUM_24, .color = palette->ink, .align = DRAW_CENTER};
+        draw_text(canvas, name, (Point){SCREEN_WIDTH / 2, SPLASH_NAME_BASELINE},
+                  CHROME_PRODUCT_NAME);
+    }
     DrawText note = {.font = &FONT_FOSIOS_REGULAR_11, .color = palette->mute, .align = DRAW_CENTER};
     draw_text(canvas, note, (Point){SCREEN_WIDTH / 2, SPLASH_CAPTION_BASELINE}, caption);
 }

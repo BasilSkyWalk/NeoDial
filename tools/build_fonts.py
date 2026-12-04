@@ -15,7 +15,48 @@ FACES = ROOT / "engine" / "assets" / "fonts"
 STYLE = ROOT / ".clang-format"
 SOURCE = ROOT / "src" / "fosios" / "fonts.c"
 HEADER = ROOT / "src" / "fosios" / "include" / "fosios" / "fonts.h"
+WINDOW_SOURCE = ROOT / "src" / "fosios" / "window_fonts.c"
+WINDOW_HEADER = ROOT / "src" / "fosios" / "include" / "fosios" / "window_fonts.h"
 RESIDENT_BITMAPS = ("FOSIOS_REGULAR_10",)
+WINDOW_FONTS = ("FOSIOS_MEDIUM_15", "FOSIOS_MEDIUM_24")
+WINDOW_PREAMBLE = ('#include "fosios/window_fonts.h"\n\n#include <stdint.h>\n\n'
+                   '#include "core/resident.h"\n\n')
+
+
+def window_name(prefix):
+    return "WINDOW_FONT_" + prefix.removeprefix("FOSIOS_")
+
+
+def split_window_fonts(source):
+    """Moves the window fonts' bitmaps and Font records into the faces window's own file."""
+    blocks = []
+    for prefix in WINDOW_FONTS:
+        start = source.index(f"static const uint8_t {prefix}_BITMAP[]")
+        record = source.index(f"const Font FONT_{prefix} = {{", start)
+        end = source.index("};\n", record) + len("};\n")
+        block = source[start:end]
+        source = source[:start] + source[end:]
+        block = block.replace(f"static const uint8_t {prefix}_BITMAP[]",
+                              f"ECHO_NP_FACES_DATA static const uint8_t {prefix}_BITMAP[]")
+        block = block.replace(f"const Font FONT_{prefix} = {{",
+                              f"ECHO_NP_FACES_DATA const Font {window_name(prefix)} = {{")
+        blocks.append(block)
+    while "\n\n\n" in source:
+        source = source.replace("\n\n\n", "\n\n")
+    return source.rstrip("\n") + "\n", WINDOW_PREAMBLE + "\n".join(blocks)
+
+
+def window_header():
+    lines = ["#pragma once", "", '#include "gfx/font.h"', ""]
+    lines += [f"extern const Font {window_name(prefix)};" for prefix in WINDOW_FONTS]
+    return "\n".join(lines) + "\n"
+
+
+def main_header(header):
+    for prefix in WINDOW_FONTS:
+        header = header.replace(f"extern const Font FONT_{prefix};\n", "")
+    return header.replace('#include "gfx/font.h"\n',
+                          '#include "fosios/window.h"\n#include "gfx/font.h"\n')
 
 
 def fosios_outputs():
@@ -30,7 +71,11 @@ def fosios_outputs():
     for prefix in RESIDENT_BITMAPS:
         source = source.replace(f"static const uint8_t {prefix}_BITMAP[]",
                                 f"ECHO_RESIDENT static const uint8_t {prefix}_BITMAP[]")
-    return {SOURCE: source, HEADER: header}
+    source, window = split_window_fonts(source)
+    return {SOURCE: font_build.formatted(source, STYLE),
+            HEADER: font_build.formatted(main_header(header), STYLE),
+            WINDOW_SOURCE: font_build.formatted(window, STYLE),
+            WINDOW_HEADER: font_build.formatted(window_header(), STYLE)}
 
 
 def main():

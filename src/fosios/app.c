@@ -41,6 +41,7 @@
 #include "fosios/station_player.h"
 #include "fosios/tracklist.h"
 #include "fosios/tuner.h"
+#include "fosios/window.h"
 #include "gfx/frame_diff.h"
 #include "gfx/strip_renderer.h"
 #include "hal/audio.h"
@@ -208,6 +209,7 @@ ECHO_STARTUP_ENTRY const AppStartup APP_STARTUP = {
 
 const AppStartup *app_startup_borrow(void)
 {
+    window_follow(NULL);
     const AppStartup *startup = hal_system_load_startup();
     if (startup != NULL && startup->magic == APP_STARTUP_MAGIC) {
         return startup;
@@ -2052,6 +2054,7 @@ static void rescan_library(void)
     cover_cache_close(&app.covers);
     library_store_close(&app.library);
     app.scanned_tracks = 0;
+    window_follow(NULL);
     (void)library_rescan_run((RescanProgress){show_scan_progress, show_cover_progress});
     app.rescan_wanted = false;
     stations_stale = true;
@@ -2136,6 +2139,7 @@ void app_start(void)
 void app_step(void)
 {
     hal_audio_service();
+    window_follow(window_load());
     app.now_ms = hal_clock_milliseconds();
     uint32_t elapsed = app.now_ms - app.last_frame_ms;
     app.last_frame_ms = app.now_ms;
