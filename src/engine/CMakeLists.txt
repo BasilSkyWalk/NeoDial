@@ -1,6 +1,7 @@
 add_library(echo_engine STATIC
     album_color_pick.c
     album_colors.c
+    bluetooth_link.c
     bluetooth_store.c
     card_files.c
     clock_store.c
