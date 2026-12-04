@@ -1,7 +1,7 @@
 #include <string.h>
 
-#include "bluetooth_link.h"
 #include "check.h"
+#include "engine/bluetooth_link.h"
 #include "engine/bluetooth_store.h"
 #include "engine/player.h"
 #include "fake_hal.h"

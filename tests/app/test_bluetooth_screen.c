@@ -1,8 +1,8 @@
 #include <string.h>
 
-#include "bluetooth_link.h"
 #include "check.h"
 #include "default_theme.h"
+#include "engine/bluetooth_link.h"
 #include "engine/bluetooth_store.h"
 #include "fake_hal.h"
 #include "screens/bluetooth_screen.h"

@@ -1,7 +1,6 @@
 add_library(echo_app STATIC
     app.c
     app_screens.c
-    bluetooth_link.c
     browse_screen.c
     default_theme.c
     diagnostics_values.c
