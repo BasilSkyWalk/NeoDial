@@ -172,6 +172,20 @@ HalAudioRefusal hal_audio_refusal(void)
     return (HalAudioRefusal){0};
 }
 
+static uint32_t scene_wipes;
+
+void stub_wipe_scene(void);
+
+void stub_wipe_scene(void)
+{
+    scene_wipes++;
+}
+
+uint32_t hal_system_scene_wipes(void)
+{
+    return scene_wipes;
+}
+
 static HalBluetoothStatus bluetooth;
 
 HalBluetoothStatus *stub_bluetooth(void);
