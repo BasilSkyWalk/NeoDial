@@ -20,7 +20,7 @@
 #include "engine/settings_store.h"
 #include "engine/spoken_store.h"
 #include "fosios/awake.h"
-#include "fosios/bt_probe.h"
+#include "fosios/bt_menu.h"
 #include "fosios/catalog.h"
 #include "fosios/chrome.h"
 #include "fosios/cover.h"
@@ -98,13 +98,14 @@ typedef enum ScreenKind {
     SCREEN_PODCASTS,
     SCREEN_EPISODES,
     SCREEN_BLUETOOTH,
+    SCREEN_BLUETOOTH_DEVICE,
     SCREEN_SOURCE
 } ScreenKind;
 
-typedef struct Toast {
+typedef struct ToastNote {
     const char *text;
     uint32_t until_ms;
-} Toast;
+} ToastNote;
 
 typedef struct FosiosApp {
     const Palette *palette;
@@ -167,13 +168,18 @@ typedef struct FosiosApp {
     bool intro;
     uint32_t intro_started_ms;
     Slide slide;
-    Toast toast;
+    ToastNote toast;
     uint32_t volume_until_ms;
     uint32_t now_ms;
     uint32_t last_frame_ms;
     Awake awake;
-    BtProbe bt_probe;
+    BluetoothLink bluetooth;
+    BtMenu bt_menu;
+    RowList bt_list;
+    RowList bt_device_list;
+    bool bt_browsing;
     uint32_t bt_drawn_ms;
+    char bt_toast[BLUETOOTH_LINK_TOAST_CAPACITY];
     bool dimmed;
     bool usb_power;
     uint32_t info_refreshed_ms;
@@ -265,7 +271,7 @@ static ScreenKind top(void)
 
 static void show_toast(const char *text)
 {
-    app.toast = (Toast){.text = text, .until_ms = app.now_ms + CHROME_TOAST_MS};
+    app.toast = (ToastNote){.text = text, .until_ms = app.now_ms + CHROME_TOAST_MS};
 }
 
 static void refresh_sources(void)
@@ -384,7 +390,7 @@ static void refresh_view(void)
 {
     app.info_refreshed_ms = app.now_ms;
     app.view.palette = app.palette;
-    app.view.settings.bluetooth = "Not yet";
+    app.view.settings.bluetooth = bluetooth_link_summary(&app.bluetooth);
     app.view.settings.equalizer = setup_equalizer_name(&app.equalizer);
     setup_sleep_text(&app.sleep, app.now_ms, app.sleep_text, sizeof app.sleep_text);
     app.view.settings.sleep_timer = app.sleep_text;
@@ -581,6 +587,7 @@ static Setup setup_context(void)
                    .prefs = &app.prefs,
                    .stations = &app.stations,
                    .sleep = &app.sleep,
+                   .bluetooth = bluetooth_link_summary(&app.bluetooth),
                    .battery_percent = app.view.battery_percent,
                    .now_ms = app.now_ms};
 }
@@ -605,28 +612,77 @@ static void open_stations(void)
     push(SCREEN_STATIONS);
 }
 
-static void open_bluetooth_probe(void)
+static bool bluetooth_on_top(void)
 {
-    bt_probe_stop(&app.bt_probe);
-    bt_probe_start(&app.bt_probe, app.now_ms);
+    return top() == SCREEN_BLUETOOTH || top() == SCREEN_BLUETOOTH_DEVICE;
+}
+
+static void fit_bluetooth_list(void)
+{
+    PointerList *list = &app.bt_list.list;
+    list->selected = bt_menu_rebuild(&app.bt_menu, list->selected);
+    list->count = app.bt_menu.count;
+    row_list_refresh(&app.bt_list);
+    row_list_refresh(&app.bt_device_list);
+}
+
+static void open_bluetooth(void)
+{
+    app.bt_menu.pairing = false;
+    bt_menu_build(&app.bt_menu, &app.bluetooth, hal_bluetooth_status());
+    row_list_open(&app.bt_list, app.bt_menu.count, 1, true);
+    bluetooth_link_browse(&app.bluetooth, true, app.now_ms);
+    app.bt_browsing = true;
     app.bt_drawn_ms = app.now_ms;
+    push(SCREEN_BLUETOOTH);
+}
+
+static void step_bluetooth(void)
+{
+    app.bluetooth.toast_text[0] = '\0';
+    bluetooth_link_step(&app.bluetooth, &app.player, app.now_ms);
+    if (app.bluetooth.toast_text[0] != '\0') {
+        copy_text(app.bt_toast, sizeof app.bt_toast, app.bluetooth.toast_text);
+        show_toast(app.bt_toast);
+        app.dirty = true;
+    }
+    if (!bluetooth_on_top()) {
+        if (app.bt_browsing) {
+            bluetooth_link_browse(&app.bluetooth, false, app.now_ms);
+            app.bt_browsing = false;
+        }
+        return;
+    }
+    if (app.now_ms - app.bt_drawn_ms >= BT_MENU_REDRAW_MS) {
+        app.bt_drawn_ms = app.now_ms;
+        fit_bluetooth_list();
+        app.dirty = true;
+    }
+}
+
+static void bluetooth_ok(void)
+{
+    switch (bt_menu_press(&app.bt_menu, app.bt_list.list.selected, app.now_ms)) {
+    case BT_PRESS_BACK:
+        pop_screen();
+        return;
+    case BT_PRESS_OPEN_DEVICE:
+        row_list_open(&app.bt_device_list, BT_DEVICE_ROWS, 1, true);
+        push(SCREEN_BLUETOOTH_DEVICE);
+        return;
+    case BT_PRESS_STAY:
+        break;
+    }
+    fit_bluetooth_list();
     app.dirty = true;
 }
 
-static void follow_bluetooth_probe(void)
+static void bluetooth_device_ok(void)
 {
-    if (!app.bt_probe.running) {
-        return;
-    }
-    if (top() != SCREEN_BLUETOOTH) {
-        bt_probe_stop(&app.bt_probe);
-        return;
-    }
-    bt_probe_step(&app.bt_probe, app.now_ms);
-    awake_touch(&app.awake, app.now_ms);
-    if (app.now_ms - app.bt_drawn_ms >= BT_PROBE_REDRAW_MS) {
-        app.bt_drawn_ms = app.now_ms;
-        app.dirty = true;
+    if (bt_device_press(&app.bt_menu, app.bt_device_list.list.selected, app.now_ms) ==
+        BT_PRESS_BACK) {
+        fit_bluetooth_list();
+        pop_screen();
     }
 }
 
@@ -638,17 +694,13 @@ static void settings_ok(void)
         open_stations();
         break;
     case SETUP_OPEN_BLUETOOTH:
-        open_bluetooth_probe();
-        push(SCREEN_BLUETOOTH);
+        open_bluetooth();
         break;
     case SETUP_RESCAN_NOW:
         app.rescan_wanted = true;
         break;
     case SETUP_LOOK_CHANGED:
         apply_look();
-        break;
-    case SETUP_SAY_LATER:
-        show_toast("Bluetooth comes in a later update");
         break;
     case SETUP_CHANGED:
     case SETUP_NOTHING:
@@ -1258,6 +1310,11 @@ static void turn(InputAction action)
         row_list_turn(&app.episodes_list, action.direction);
         return;
     case SCREEN_BLUETOOTH:
+        row_list_turn(&app.bt_list, action.direction);
+        return;
+    case SCREEN_BLUETOOTH_DEVICE:
+        row_list_turn(&app.bt_device_list, action.direction);
+        return;
     case SCREEN_SOURCE:
         return;
     }
@@ -1310,7 +1367,10 @@ static void press_ok(void)
         episodes_ok();
         return;
     case SCREEN_BLUETOOTH:
-        open_bluetooth_probe();
+        bluetooth_ok();
+        return;
+    case SCREEN_BLUETOOTH_DEVICE:
+        bluetooth_device_ok();
         return;
     case SCREEN_SOURCE:
         return;
@@ -1381,13 +1441,6 @@ static void read_input(void)
     }
 }
 
-static void draw_bluetooth(Canvas *canvas)
-{
-    BtProbeText text;
-    bt_probe_describe(&app.bt_probe, bt_probe_status(), app.now_ms, &text);
-    bt_probe_draw(canvas, app.palette, &text, app.view.battery_percent);
-}
-
 static void draw_placeholder(Canvas *canvas)
 {
     char label[32];
@@ -1451,6 +1504,15 @@ static void draw_list_screen(Canvas *canvas, ScreenKind screen)
         rows = &app.library_rows[library_buffer(screen)];
         look.letter =
             screen == top() && app.now_ms < app.library_letter_until_ms ? app.library_letter : '\0';
+    } else if (screen == SCREEN_BLUETOOTH) {
+        copy_text(label, sizeof label, "BLUETOOTH");
+        look.hint = bt_menu_hint(&app.bt_menu, app.bt_list.list.selected);
+        rows = &app.bt_list;
+    } else if (screen == SCREEN_BLUETOOTH_DEVICE) {
+        copy_text(label, sizeof label, app.bt_menu.chosen.name);
+        spoken_upper(label);
+        look.hint = bt_device_hint(&app.bt_menu, app.bt_device_list.list.selected);
+        rows = &app.bt_device_list;
     } else if (screen == SCREEN_BOOKS) {
         count_label(label, sizeof label, "BOOKS", app.books.count, "");
         look.note = "PICKS UP WHERE YOU LEFT OFF";
@@ -1504,10 +1566,9 @@ static void draw_screen(Canvas *canvas, ScreenKind screen)
     case SCREEN_BOOKS:
     case SCREEN_PODCASTS:
     case SCREEN_EPISODES:
-        draw_list_screen(canvas, screen);
-        return;
     case SCREEN_BLUETOOTH:
-        draw_bluetooth(canvas);
+    case SCREEN_BLUETOOTH_DEVICE:
+        draw_list_screen(canvas, screen);
         return;
     case SCREEN_SOURCE:
         draw_placeholder(canvas);
@@ -1596,6 +1657,7 @@ static void write_strip(void *context, Rect area, const Color *pixels)
     (void)context;
     Rect changed;
     hal_audio_service();
+    hal_bluetooth_service();
     if (!frame_diff_changed(&frame_diff, area, pixels, &changed)) {
         return;
     }
@@ -1634,11 +1696,11 @@ static bool animating(void)
 {
     int32_t rest =
         home_index_of(&app.home, app.home.selected) * MOTION_ONE + app.home.nudge * HOME_NUDGE;
-    const PointerList *lists[] = {&app.library_rows[0].list, &app.library_rows[1].list,
-                                  &app.tracks.list,          &app.settings_list.list,
-                                  &app.editor.list.list,     &app.editor.menu.list,
-                                  &app.editor.pick.list,     &app.books_list.list,
-                                  &app.shows_list.list,      &app.episodes_list.list};
+    const PointerList *lists[] = {
+        &app.library_rows[0].list, &app.library_rows[1].list, &app.tracks.list,
+        &app.settings_list.list,   &app.editor.list.list,     &app.editor.menu.list,
+        &app.editor.pick.list,     &app.books_list.list,      &app.shows_list.list,
+        &app.episodes_list.list,   &app.bt_list.list,         &app.bt_device_list.list};
     bool lists_moving = false;
     for (size_t index = 0; index < sizeof lists / sizeof lists[0]; index++) {
         lists_moving =
@@ -1879,6 +1941,11 @@ static void prepare_screen(ScreenKind screen)
         row_list_prepare(&app.episodes_list, spoken_row, &app.episodes);
         return;
     case SCREEN_BLUETOOTH:
+        row_list_prepare(&app.bt_list, bt_menu_row, &app.bt_menu);
+        return;
+    case SCREEN_BLUETOOTH_DEVICE:
+        row_list_prepare(&app.bt_device_list, bt_device_row, &app.bt_menu);
+        return;
     case SCREEN_SOURCE:
         return;
     }
@@ -1900,6 +1967,8 @@ static void update_screens(uint32_t fraction)
     pointer_list_update(&app.books_list.list, fraction);
     pointer_list_update(&app.shows_list.list, fraction);
     pointer_list_update(&app.episodes_list.list, fraction);
+    pointer_list_update(&app.bt_list.list, fraction);
+    pointer_list_update(&app.bt_device_list.list, fraction);
 }
 
 static void follow_awake(void)
@@ -2092,6 +2161,7 @@ ECHO_STARTUP_CODE static void start_engine(void)
     cover_cache_open(&app.covers, &app.library.library);
     spoken_store_load(&app.spoken, &app.library.library);
     player_set_resume(&app.player, spoken_store_resume(&app.spoken));
+    bluetooth_link_start(&app.bluetooth, NULL, hal_clock_milliseconds());
 }
 
 ECHO_STARTUP_CODE static void start_up(void)
@@ -2139,6 +2209,7 @@ void app_start(void)
 void app_step(void)
 {
     hal_audio_service();
+    hal_bluetooth_service();
     window_follow(window_load());
     app.now_ms = hal_clock_milliseconds();
     uint32_t elapsed = app.now_ms - app.last_frame_ms;
@@ -2155,8 +2226,8 @@ void app_step(void)
         show_toast("Sleep timer ended");
         app.dirty = true;
     }
+    step_bluetooth();
     read_input();
-    follow_bluetooth_probe();
     follow_seek(elapsed);
     if (app.display_on) {
         update_screens(motion_ease_fraction(elapsed, app.reduce_motion));
@@ -2263,6 +2334,7 @@ void app_release_audio(void)
     app.now_ms = hal_clock_milliseconds();
     save_place();
     player_release_output(&app.player);
+    bluetooth_link_sleep(&app.bluetooth);
 }
 
 struct ListenHistory *app_history_to_export(void)

@@ -32,8 +32,7 @@ typedef enum SetupResult {
     SETUP_OPEN_STATIONS,
     SETUP_OPEN_BLUETOOTH,
     SETUP_RESCAN_NOW,
-    SETUP_LOOK_CHANGED,
-    SETUP_SAY_LATER
+    SETUP_LOOK_CHANGED
 } SetupResult;
 
 enum {
@@ -52,6 +51,7 @@ typedef struct Setup {
     Prefs *prefs;
     const Stations *stations;
     SleepTimer *sleep;
+    const char *bluetooth;
     int battery_percent;
     uint32_t now_ms;
 } Setup;

@@ -17,7 +17,7 @@ target_link_libraries(fosios_window
 add_library(fosios_app STATIC
     app.c
     awake.c
-    bt_probe_text.c
+    bt_menu.c
     catalog.c
     chrome.c
     cover.c
@@ -44,11 +44,6 @@ add_library(fosios_app STATIC
     window.c
 )
 target_include_directories(fosios_app PUBLIC include)
-if(FOSIOS_BLUETOOTH_PROBE)
-    target_sources(fosios_app PRIVATE bt_probe.c)
-else()
-    target_sources(fosios_app PRIVATE bt_probe_off.c)
-endif()
 if(CMAKE_CROSSCOMPILING)
     target_compile_definitions(fosios_app PRIVATE ECHO_RESIDENT_TABLES ECHO_STARTUP_SECTIONS)
 endif()

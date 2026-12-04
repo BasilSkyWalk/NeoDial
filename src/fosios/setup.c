@@ -1,7 +1,6 @@
 #include "fosios/setup.h"
 
 #include "core/string_builder.h"
-#include "fosios/bt_probe.h"
 #include "fosios/chrome.h"
 #include "hal/system.h"
 
@@ -110,7 +109,7 @@ static void value_text(const Setup *setup, int index, StringBuilder *builder)
         string_builder_append(builder, setup->prefs->wheel_clicks ? "Audible" : "Silent");
         return;
     case SETUP_BLUETOOTH:
-        string_builder_append(builder, bt_probe_built() ? "Test" : "Not yet");
+        string_builder_append(builder, setup->bluetooth != NULL ? setup->bluetooth : "");
         return;
     case SETUP_BATTERY:
         if (setup->battery_percent >= 0) {
@@ -231,7 +230,7 @@ SetupResult setup_press(Setup *setup, int index)
         (void)prefs_save(setup->prefs);
         return SETUP_CHANGED;
     case SETUP_BLUETOOTH:
-        return bt_probe_built() ? SETUP_OPEN_BLUETOOTH : SETUP_SAY_LATER;
+        return SETUP_OPEN_BLUETOOTH;
     case SETUP_BATTERY:
     case SETUP_ABOUT:
     case SETUP_ROW_COUNT:
