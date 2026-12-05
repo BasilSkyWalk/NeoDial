@@ -18,6 +18,7 @@ enum {
     FOLK_TRACKS = 5,
     UNTAGGED_TRACKS = 16,
     DRIVE_TRACKS = 16,
+    SPOKEN_TRACKS = 20,
     TRACKS = JAZZ_TRACKS + ROCK_TRACKS + FOLK_TRACKS + UNTAGGED_TRACKS
 };
 
@@ -75,6 +76,27 @@ static void add_album(LibraryBuilder *builder, const char *genre, const char *ar
     }
 }
 
+static void add_spoken(LibraryBuilder *builder, const char *folder)
+{
+    for (int number = 1; number <= SPOKEN_TRACKS; number++) {
+        char path[96];
+        char title[32];
+        snprintf(path, sizeof path, "%s/Narrator/%02d.mp3", folder, number);
+        snprintf(title, sizeof title, "Chapter %d", number);
+        BuilderTrack track = {.path = path,
+                              .title = title,
+                              .artist = "Narrator",
+                              .album_artist = "Narrator",
+                              .album = folder,
+                              .genre = "Jazz",
+                              .year = 1959,
+                              .disc = 1,
+                              .number = (uint8_t)number,
+                              .duration_ms = FOUR_MINUTES};
+        CHECK_EQUAL(BUILDER_OK, library_builder_add_track(builder, &track));
+    }
+}
+
 static void build_library(void)
 {
     static uint8_t memory[BUILDER_MEMORY];
@@ -93,6 +115,8 @@ static void build_library(void)
     add_album(&builder, "Rock", "Loud Band", 1979, ROCK_TRACKS);
     add_album(&builder, "Folk", "Quiet Singer", 1971, FOLK_TRACKS);
     add_album(&builder, STATIONS_UNKNOWN_GENRE, "Tape Box", 0, UNTAGGED_TRACKS);
+    add_spoken(&builder, "Audiobooks");
+    add_spoken(&builder, "Podcasts");
     CHECK_EQUAL(BUILDER_OK, library_builder_begin_playlist(&builder, "Long drive", "Playlists"));
     for (int number = 1; number <= DRIVE_TRACKS; number++) {
         char entry[64];

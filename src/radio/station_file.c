@@ -105,7 +105,8 @@ static bool write_rule_members(Writer *writer, const Library *library, StationFi
 {
     StationYears years = {.album = LIBRARY_NONE};
     bool extra = needs_facts(writer);
-    for (uint32_t index = 0; index < writer->tracks; index++) {
+    uint32_t music = library_music_count(library, LIBRARY_TRACKS);
+    for (uint32_t index = 0; index < music; index++) {
         LibraryTrack track;
         if (library_read_track(library, index, &track)) {
             StationFacts facts = {.year = stations_album_year(library, track.album, &years),
@@ -121,7 +122,7 @@ static bool write_rule_members(Writer *writer, const Library *library, StationFi
             }
         }
         if (progress != NULL && (index + 1) % PROGRESS_EVERY == 0) {
-            progress(index + 1, writer->tracks);
+            progress(index + 1, music);
         }
     }
     return true;
