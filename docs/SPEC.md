@@ -267,11 +267,11 @@ Specified in `docs/now-playing.md`: a plain resting screen with a 174 px square 
 ### 7.4 Shelf
 
 - All albums, A–Z, as a **CD rack** seen from the front. Status label "SHELF · A–Z · N ALBUMS".
-- **Centre case**: the selected album's cover, 112 px square, facing the viewer at x 68–180 with its vertical centre at y 96, with a dark plastic hinge on its left. An `acc` triangle above it marks the selection.
-- **The rest of the rack**: the albums either side stand turned away, showing their spine (15 px, in the album colour, lifted so it never reads as black) and an 8 px sliver of the cover. Spines face outward, the cover sliver faces the centre, and the far edge is shorter than the near one. Each step away moves 23 px further out and shrinks 6 px. Three albums show on each side.
+- **Centre case**: the selected album's cover, 174 px square (the same size as Now Playing), facing the viewer at x 33–207 with its vertical centre at y 120, with a dark plastic hinge on its left. At rest the cover is drawn with smooth scaling.
+- **The rest of the rack**: the albums either side stand turned away, showing their spine (15 px, in the album colour, lifted so it never reads as black) and an 8 px sliver of the cover. Spines face outward, the cover sliver faces the centre, and the far edge is shorter than the near one. Each step away moves 23 px further out and shrinks 8 px. About two albums show on each side.
 - **Turning**: each click moves the whole rack one album. The case leaving the centre turns away as it slides out, and the next one turns to face you. On Ink, covers get a short reflection under them.
-- Under the rack: title (15 px), "artist · year" (12 px, `mute`), an A–Z scale with a marker at the album's letter, and "N OF M".
-- **Fast spin** shows a letter tab: a 30 px `acc` circle at the left with the selected album's first letter (# for titles that don't start with a letter). It disappears 700 ms after the last fast click.
+- Under the rack: title (15 px), "artist · year" (12 px, `mute`) and "N OF M" (11 px). Nothing else, so the covers get the attention.
+- **Fast spin** shows a letter tab: a 30 px `acc` circle on the cover's top-left corner with the selected album's first letter (# for titles that don't start with a letter). It disappears 700 ms after the last fast click.
 - **OK opens the case**: the front cover swings open on its hinge toward the viewer (340 ms), showing a silver disc in a black tray, then the album's track list slides in. Reduce motion skips the animation. The wheel does nothing while the case opens.
 - **Smoothness**: the rack draws from small 56 px covers while it moves; the full 112 px cover loads only once the wheel rests, and at most one small cover loads per click.
 - Home remembers where you left the Shelf.

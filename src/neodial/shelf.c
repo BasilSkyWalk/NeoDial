@@ -9,40 +9,35 @@
 
 enum {
     SCREEN_WIDTH = 240,
-    COVER = 112,
-    HINGE = 9,
-    CENTRE_LEFT = 68,
-    RIGHT_FIRST = 186,
-    LEFT_FIRST = 42,
+    CASE = 174,
+    HINGE = 14,
+    CENTRE_LEFT = 33,
+    RIGHT_FIRST = 213,
+    LEFT_FIRST = 11,
     SLIVER = 8,
     SPINE_WIDTH = 15,
     RACK_PITCH = 23,
-    NEAR_INNER = 108,
-    NEAR_OUTER = 94,
-    SHRINK = 6,
-    MID_Y = 96,
-    POINTER_TIP = 36,
+    NEAR_INNER = 164,
+    NEAR_OUTER = 146,
+    SHRINK = 8,
+    MID_Y = 120,
     REFLECTION = 14,
-    TITLE_Y = 188,
-    DETAIL_Y = 206,
-    SCALE_LEFT = 24,
-    SCALE_WIDTH = 192,
-    SCALE_Y = 236,
-    LABEL_Y = 252,
-    COUNT_Y = 282,
+    TITLE_Y = 242,
+    DETAIL_Y = 261,
+    COUNT_Y = 298,
     TAB_SIZE = 30,
-    TAB_LEFT = 8,
+    TAB_INSET = 8,
     RIDGE_FIRST = 3,
     RIDGE_SECOND = 6,
     DARK_BACKGROUND = 128,
     TRIG_ONE = 32767,
     LID_TURN = 13500,
-    DATA_RADIUS = 38,
+    LID_DEPTH = 1100,
+    DISC_RADIUS = 80,
+    DATA_RADIUS = 60,
+    HUB_RADIUS = 25,
+    HOLE_RADIUS = 10,
     SPINE_FLOOR = 72,
-    LID_DEPTH = 480,
-    DISC_RADIUS = 52,
-    HUB_RADIUS = 17,
-    HOLE_RADIUS = 7,
     FAR = (SHELF_REACH + 1) * MOTION_ONE
 };
 
@@ -187,10 +182,10 @@ static RackSlot rack_slot(int32_t distance)
     uint16_t light_outer = (uint16_t)(COLOR_LIGHT_FULL / 2);
     if (away <= MOTION_ONE) {
         face_left = lerp(CENTRE_LEFT, left ? LEFT_FIRST : RIGHT_FIRST, away);
-        width = lerp(COVER, SLIVER, away);
+        width = lerp(CASE, SLIVER, away);
         int32_t turned = away * (2 * MOTION_ONE - away) / MOTION_ONE;
-        inner = lerp(COVER, NEAR_INNER, turned);
-        outer = lerp(COVER, NEAR_OUTER, turned);
+        inner = lerp(CASE, NEAR_INNER, turned);
+        outer = lerp(CASE, NEAR_OUTER, turned);
         spine_width = lerp(0, SPINE_WIDTH, away);
         light_inner = (uint16_t)lerp(COLOR_LIGHT_FULL, light_inner, away);
         light_outer = (uint16_t)lerp(COLOR_LIGHT_FULL * 3 / 4, light_outer, away);
@@ -238,7 +233,7 @@ static void draw_spine(Canvas *canvas, Rect spine, Color body, bool left_side)
 
 static void draw_hinge(Canvas *canvas, Quad face, Color background)
 {
-    int width = HINGE * face.width / COVER;
+    int width = HINGE * face.width / CASE;
     if (width < 2) {
         return;
     }
@@ -277,16 +272,20 @@ static void draw_case(Canvas *canvas, const ShelfSpine *spine, CoverArt art, int
     }
     QuadLight light = slot.left_side ? (QuadLight){slot.light_outer, slot.light_inner}
                                      : (QuadLight){slot.light_inner, slot.light_outer};
-    if (art.present) {
-        image_draw_quad_lit(canvas, art.image, slot.face, light);
-        if (color_luminance(palette->bg) < DARK_BACKGROUND) {
-            QuadLight shine = {COLOR_LIGHT_FULL / 4, COLOR_LIGHT_FULL / 5};
-            image_draw_reflection(canvas, art.image, slot.face, shine, REFLECTION);
-        }
-    } else {
+    if (!art.present) {
         image_fill_quad(
             canvas, slot.face,
             draw_fade(art.placeholder, BLACK, (uint8_t)(dim * 255 / COLOR_LIGHT_FULL / 2)));
+        return;
+    }
+    if (away == 0) {
+        cover_draw_smooth(canvas, art, (Point){CENTRE_LEFT + CASE / 2, MID_Y}, CASE);
+    } else {
+        image_draw_quad_lit(canvas, art.image, slot.face, light);
+    }
+    if (color_luminance(palette->bg) < DARK_BACKGROUND) {
+        QuadLight shine = {COLOR_LIGHT_FULL / 4, COLOR_LIGHT_FULL / 5};
+        image_draw_reflection(canvas, art.image, slot.face, shine, REFLECTION);
     }
 }
 
@@ -316,19 +315,19 @@ static void draw_lid(Canvas *canvas, CoverArt art, Color album, int32_t amount)
 {
     int angle = (int)(amount * LID_TURN / MOTION_ONE);
     int cosine = draw_cos(angle);
-    int depth = COVER * draw_sin(angle) / TRIG_ONE;
-    int near = COVER * LID_DEPTH / (LID_DEPTH - depth);
-    int reach = COVER * cosine / TRIG_ONE * LID_DEPTH / (LID_DEPTH - depth);
+    int depth = CASE * draw_sin(angle) / TRIG_ONE;
+    int near = CASE * LID_DEPTH / (LID_DEPTH - depth);
+    int reach = CASE * cosine / TRIG_ONE * LID_DEPTH / (LID_DEPTH - depth);
     if (reach == 0) {
         return;
     }
-    int hinge_top = MID_Y - COVER / 2;
+    int hinge_top = MID_Y - CASE / 2;
     int free_top = MID_Y - near / 2;
     if (reach > 0) {
         Quad lid = {.left = CENTRE_LEFT,
                     .width = reach,
                     .left_top = hinge_top,
-                    .left_height = COVER,
+                    .left_height = CASE,
                     .right_top = free_top,
                     .right_height = near};
         uint16_t light =
@@ -345,21 +344,21 @@ static void draw_lid(Canvas *canvas, CoverArt art, Color album, int32_t amount)
                    .left_top = free_top,
                    .left_height = near,
                    .right_top = hinge_top,
-                   .right_height = COVER};
+                   .right_height = CASE};
     image_fill_quad(canvas, inside, draw_fade(COLOR_RGB(0xF2, 0xF0, 0xEA), album, 40));
 }
 
 static void draw_open_case(Canvas *canvas, const Shelf *shelf, const ShelfSpine *spine,
                            CoverArt art, const ShelfLook *look)
 {
-    Rect tray = {CENTRE_LEFT, MID_Y - COVER / 2, COVER, COVER};
+    Rect tray = {CENTRE_LEFT, MID_Y - CASE / 2, CASE, CASE};
     draw_hinge(canvas,
                (Quad){.left = CENTRE_LEFT,
-                      .width = COVER,
+                      .width = CASE,
                       .left_top = tray.y,
-                      .left_height = COVER,
+                      .left_height = CASE,
                       .right_top = tray.y,
-                      .right_height = COVER},
+                      .right_height = CASE},
                look->palette->bg);
     draw_tray(canvas, tray, spine->color);
     draw_lid(canvas, art, spine->color, open_amount(shelf, look->now_ms));
@@ -402,27 +401,6 @@ static void draw_rack(Canvas *canvas, const Shelf *shelf, const ShelfLook *look)
     }
 }
 
-static int scale_x(char letter)
-{
-    int place = letter == '#' ? 0 : letter - 'A' + 1;
-    return SCALE_LEFT + place * SCALE_WIDTH / 26;
-}
-
-static void draw_scale(Canvas *canvas, const Palette *palette, char letter)
-{
-    canvas_fill_rect(canvas, (Rect){SCALE_LEFT, SCALE_Y, SCALE_WIDTH + 1, 1}, palette->mute);
-    static const char LABELS[] = "#AFKPUZ";
-    DrawText style = {
-        .font = &FONT_NEODIAL_REGULAR_11, .color = palette->mute, .align = DRAW_CENTER};
-    for (int index = 0; LABELS[index] != '\0'; index++) {
-        int x = scale_x(LABELS[index]);
-        canvas_fill_rect(canvas, (Rect){x, SCALE_Y - 4, 1, 4}, palette->mute);
-        char text[2] = {LABELS[index], '\0'};
-        draw_text(canvas, style, (Point){x, LABEL_Y}, text);
-    }
-    canvas_fill_rect(canvas, (Rect){scale_x(letter) - 1, SCALE_Y - 8, 2, 10}, palette->acc);
-}
-
 static void draw_names(Canvas *canvas, const Shelf *shelf, const ShelfSpine *spine,
                        const Palette *palette)
 {
@@ -443,7 +421,6 @@ static void draw_names(Canvas *canvas, const Shelf *shelf, const ShelfSpine *spi
                      .align = DRAW_CENTER,
                      .max_width = 220};
     draw_text(canvas, line, (Point){SCREEN_WIDTH / 2, DETAIL_Y}, detail);
-    draw_scale(canvas, palette, shelf_letter_of(spine->album.title));
     char count[24];
     StringBuilder builder = string_builder_make(count, sizeof count);
     string_builder_append_unsigned(&builder, (uint32_t)shelf->list.selected + 1);
@@ -456,11 +433,11 @@ static void draw_names(Canvas *canvas, const Shelf *shelf, const ShelfSpine *spi
 
 static void draw_letter_tab(Canvas *canvas, const ShelfSpine *spine, const Palette *palette)
 {
-    Rect tab = {TAB_LEFT, MID_Y - TAB_SIZE / 2, TAB_SIZE, TAB_SIZE};
+    Rect tab = {CENTRE_LEFT + TAB_INSET, MID_Y - CASE / 2 + TAB_INSET, TAB_SIZE, TAB_SIZE};
     draw_pill(canvas, tab, palette->acc);
     char text[2] = {shelf_letter_of(spine->album.title), '\0'};
     DrawText style = {.font = &FONT_NEODIAL_MEDIUM_15, .color = palette->bg, .align = DRAW_CENTER};
-    draw_text(canvas, style, (Point){TAB_LEFT + TAB_SIZE / 2, MID_Y + 6}, text);
+    draw_text(canvas, style, (Point){tab.x + TAB_SIZE / 2, tab.y + TAB_SIZE / 2 + 6}, text);
 }
 
 void shelf_draw(Canvas *canvas, const Shelf *shelf, ShelfLook look)
@@ -474,9 +451,6 @@ void shelf_draw(Canvas *canvas, const Shelf *shelf, ShelfLook look)
     string_builder_append(&builder, " ALBUMS");
     chrome_status(canvas, palette, label, look.battery_percent);
     draw_rack(canvas, shelf, &look);
-    if (!shelf->opening) {
-        draw_pointer_down(canvas, (Point){CENTRE_LEFT + COVER / 2, POINTER_TIP}, 6, palette->acc);
-    }
     const ShelfSpine *selected = spine_at(shelf, shelf->list.selected);
     if (selected == NULL) {
         return;
