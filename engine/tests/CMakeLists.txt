@@ -411,6 +411,12 @@ target_compile_definitions(test_fat_create PRIVATE
     ECHO_CREATED_DIR="${ECHO_CREATED_CARDS}"
 )
 set_tests_properties(test_fat_create PROPERTIES TIMEOUT 30 FIXTURES_SETUP created_cards)
+echo_add_unit_test(NAME test_fat_delete
+    SOURCES device/test_fat_delete.c device/sparse_card.c
+    LIBRARIES echo_device_logic
+)
+target_compile_definitions(test_fat_delete PRIVATE ECHO_FIXTURE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/fixtures")
+set_tests_properties(test_fat_delete PROPERTIES TIMEOUT 30)
 echo_add_unit_test(NAME test_scrobbler_card
     SOURCES device/test_scrobbler_card.c device/sparse_card.c
         ${PROJECT_SOURCE_DIR}/src/engine/scrobbler_log.c ${PROJECT_SOURCE_DIR}/src/engine/listen_history.c
