@@ -186,6 +186,11 @@ uint32_t hal_system_scene_wipes(void)
     return scene_wipes;
 }
 
+const char *hal_system_version(void)
+{
+    return "1.0.0";
+}
+
 static HalBluetoothStatus bluetooth;
 
 HalBluetoothStatus *stub_bluetooth(void);
