@@ -16,6 +16,7 @@
 #include "engine/library_store.h"
 #include "engine/listen_history.h"
 #include "engine/listen_stats.h"
+#include "engine/music_check.h"
 #include "engine/player.h"
 #include "engine/settings_store.h"
 #include "engine/spoken_store.h"
@@ -207,6 +208,7 @@ typedef struct NeoDialApp {
     int look_hour;
     bool dirty;
     bool rescan_wanted;
+    bool music_check_wanted;
     uint32_t scanned_tracks;
     SettingsStore settings;
     ClockStore clock;
@@ -2389,6 +2391,20 @@ static void ensure_stations(void)
     app.song.valid = false;
 }
 
+static void check_music(void)
+{
+    app.music_check_wanted = false;
+    if (hal_system_restart_pending()) {
+        return;
+    }
+    app_show_notice(i18n_text(STR_RESCAN_MUSIC_TITLE), i18n_text(STR_RESCAN_CHECKING));
+    if (!music_check_unchanged() || library_count(library(), LIBRARY_TRACKS) == 0) {
+        app.rescan_wanted = true;
+    } else {
+        music_check_note_firmware();
+    }
+}
+
 static void rescan_library(void)
 {
     listen_history_close(&app.history, app.now_ms);
@@ -2399,9 +2415,13 @@ static void rescan_library(void)
     library_store_close(&app.library);
     app.scanned_tracks = 0;
     window_follow(NULL);
-    (void)library_rescan_run((RescanProgress){show_scan_progress, show_cover_progress});
+    RescanOutcome outcome =
+        library_rescan_run((RescanProgress){show_scan_progress, show_cover_progress});
     app.rescan_wanted = false;
-    stations_stale = true;
+    if (outcome.result == SCAN_OK) {
+        music_check_remember(music_check_fingerprint());
+        stations_stale = true;
+    }
     if (!run_start_up()) {
         show_toast("Start-up code missing");
     }
@@ -2517,6 +2537,9 @@ void app_step(void)
         }
         refresh_view();
         app.dirty = true;
+    }
+    if (app.music_check_wanted) {
+        check_music();
     }
     if (app.rescan_wanted) {
         rescan_library();
@@ -2663,7 +2686,7 @@ void app_request_rescan(void)
 
 void app_request_rescan_if_music_changed(void)
 {
-    app.rescan_wanted = true;
+    app.music_check_wanted = true;
 }
 
 void app_show_splash(void)
