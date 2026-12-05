@@ -95,7 +95,7 @@ static void every_row_has_a_name(void)
     CHECK(strcmp(equalizer_row.value, "Jazz") == 0);
     ListRow about = {.valid = false};
     CHECK(setup_row(&setup, SETUP_ABOUT, &about));
-    CHECK(strcmp(about.value, "NeoDial 1.0.0") == 0);
+    CHECK(strcmp(about.value, "NeoDial " NEODIAL_VERSION) == 0);
     ListRow none = {.valid = false};
     CHECK(!setup_row(&setup, SETUP_ROW_COUNT, &none));
 }
