@@ -65,7 +65,7 @@ uint16_t stations_album_year(const Library *library, uint16_t album, StationYear
 void stations_count_music(const Library *library, StationTotals *totals)
 {
     *totals = (StationTotals){0};
-    uint32_t tracks = library_count(library, LIBRARY_TRACKS);
+    uint32_t tracks = library_music_count(library, LIBRARY_TRACKS);
     StationYears years = {.album = LIBRARY_NONE};
     for (uint32_t index = 0; index < tracks; index++) {
         LibraryTrack track;

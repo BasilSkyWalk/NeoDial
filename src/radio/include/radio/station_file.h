@@ -9,7 +9,7 @@
 #include "radio/stations.h"
 
 enum {
-    STATION_FILE_VERSION = 2,
+    STATION_FILE_VERSION = 3,
     STATION_FILE_HEADER_BYTES = 16,
     STATION_FILE_RECORD_BYTES = 56,
     STATION_LINEUP_VERSION = 1,
