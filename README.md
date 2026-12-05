@@ -2,6 +2,17 @@
 
 Replacement firmware for the [Fosi DAP Neo](https://fosiaudio.com), built around its wheel. An orange pointer stays still and the content moves under it, one step per click. Turning only looks; pressing OK acts.
 
+<table>
+  <tr>
+    <td align="center"><img src="docs/images/home.gif" width="200" alt="Home: turning the dial of sources"><br>Home</td>
+    <td align="center"><img src="docs/images/shelf.gif" width="200" alt="Shelf: turning through a rack of CD cases and opening one"><br>Shelf</td>
+    <td align="center"><img src="docs/images/now-playing.gif" width="200" alt="Now Playing: the dial of controls rising"><br>Now Playing</td>
+    <td align="center"><img src="docs/images/radio.gif" width="200" alt="Radio: tuning between stations through static"><br>Radio</td>
+  </tr>
+</table>
+
+Recorded in the simulator with an invented library. The screens are the same on the player.
+
 NeoDial is unofficial: it isn't made, endorsed or supported by Fosi Audio. Fosi Audio and DAP Neo are trademarks of their owner. Installing it is at your own risk; read [Going back to the stock firmware](docs/going-back-to-stock.md) first.
 
 ## What it does
