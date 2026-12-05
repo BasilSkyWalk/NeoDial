@@ -1,0 +1,124 @@
+# NeoDial user guide
+
+NeoDial is replacement firmware for the Fosi DAP Neo, built around its wheel. An orange pointer stays still and the content moves under it, one step per click. **Turning only looks; pressing OK acts.**
+
+NeoDial is unofficial. It isn't made, endorsed or supported by Fosi Audio.
+
+## Before you install
+
+- **Know the way back.** Fosi doesn't publish a firmware download for the DAP Neo, so the only sure way back to the stock firmware is a backup of your own player, made in recovery mode before you install. See [Going back to the stock firmware](going-back-to-stock.md). If you skip the backup, you can still run NeoDial, but you can't return to stock on your own.
+- **Music goes on the microSD card**, FAT32 or exFAT, in any folder layout. NeoDial keeps its library, covers and settings in a hidden `.echo` folder on the card, so leave some free space. If the card is full, it says so and saves nothing.
+- Charge the player before installing.
+
+## Installing
+
+1. Download the latest `DP3_Vnnn.IMG` from the releases page.
+2. Connect the Neo to your computer with a data USB cable. Its internal storage shows up as a drive.
+3. Copy `DP3_Vnnn.IMG` to the top level of that drive, not the microSD card. On a Mac, also delete the `._DP3_Vnnn.IMG` file macOS leaves next to it, if you can see it.
+4. Eject the drive and unplug the cable.
+5. Switch the Neo off and on. The stock firmware finds the file, installs it, deletes it and starts NeoDial.
+
+On the first start, NeoDial scans the card, finds the album covers and builds the radio stations. That takes a while on a big library; later starts are quick.
+
+## Updating
+
+1. While NeoDial runs, connect the Neo to your computer. The internal storage and the card show up as drives.
+2. Copy the new `DP3_Vnnn.IMG` to the top level of the internal storage.
+3. Eject both drives and unplug. NeoDial checks the image and installs it with a percentage, then says to unplug and restart.
+4. Hold Power for 2 seconds to switch off, then switch on again.
+
+NeoDial installs the highest-numbered `DP3_Vnnn.IMG` it finds. Once it's installed, NeoDial deletes that file and any older `DP3_V` images, so a leftover can't put an older version back. It never installs a stock Fosi image. If an install fails or the file isn't a NeoDial image, it says so and leaves the file where it is.
+
+## Controls
+
+| Control | Screen on | Screen off |
+|---|---|---|
+| Turn the wheel | Move one step per click | Nothing |
+| OK, press | Act on what's under the pointer | Play / pause |
+| OK, hold | Go home, from any screen | Nothing |
+| Vol + / Vol −, press | Volume one step up or down | The same |
+| Vol + / Vol −, press then turn | For a moment after a press, the wheel changes the volume | The same |
+| Vol +, hold | Next song | The same |
+| Vol −, hold | Back to the start of the song, or the previous song in its first 3 seconds | The same |
+| Power, press | Screen off | Screen on, at Home |
+| Power, hold 2 s | Switch off | Switch off |
+
+Spinning the wheel fast moves further: two albums at a time on the Shelf, a letter at a time in the Library's A–Z lists.
+
+Music keeps playing with the screen off, and the wheel does nothing then, so it's safe in a pocket.
+
+## Home
+
+Home is a dial of sources. Turning moves the scale: one click nudges it, a second click in the same direction moves to the next source. The top half shows what's on the source under the pointer. OK opens it.
+
+The sources are Library, Shelf, Playing (while something is loaded), Radio, Books and Podcasts (when the card has some), and Settings.
+
+## Shelf
+
+Every album, A–Z, as a rack of CD cases. The album facing you is the selected one, with its title, artist and year under it. Turning slides the rack one album per click; spinning fast shows the first letter on the cover. OK opens the case and shows the album's songs. OK on a song plays the album from there.
+
+## Library
+
+Plain lists of everything: Songs, Artists, Album artists, Albums, Genres, Playlists (`.m3u` and `.m3u8` files) and Folders (the card's own folders). Every list below the menu starts with "‹ Back". OK on a song plays that list from there.
+
+## Now Playing
+
+The cover, the song, the artist and album, and the time. Turning raises a dial of controls along the bottom:
+
+- **Play/Pause**, where it rests.
+- **Position**: OK grabs it, turning moves the marker while the music plays, and OK jumps there.
+- **Queue**: the songs coming up. Pick one to play it now or next.
+- **Shuffle/Repeat**: Off, Shuffle songs, Shuffle albums, Repeat all, Repeat one.
+- **Favourite**: marks the song. Favourites become a radio station after a rescan.
+
+The dial sinks again after 2 seconds without a turn. OK on Play/Pause pauses or plays.
+
+## Radio
+
+Your library as radio stations: Everything, each playlist, Favorites, your biggest genres and decades, Forgotten (albums you haven't played in six months), Unplayed and Late night (what you play after 22:00). Each appears once there's enough music for it; the ones that need listening history come with time. Turn the wheel to tune; between stations you hear static. Each station plays on a schedule, so tuning in joins a song partway through, like real radio. OK on a station opens Now Playing with it.
+
+Settings → Radio stations shows, hides, moves and adds stations (by genre, decade or artist).
+
+## Books and Podcasts
+
+Put audiobooks in a top-level folder called `Audiobooks` and podcasts in one called `Podcasts`. They then get their own sources on Home, and they remember where you stopped.
+
+## Bluetooth
+
+Settings → Bluetooth → On, then Pair new device, and pick your headphones from the list. NeoDial reconnects to remembered headphones; a remembered device can also be connected, disconnected or forgotten from its own page. Headphone buttons for play, pause, next and previous work.
+
+## Settings
+
+| Setting | What it does |
+|---|---|
+| Radio stations | Show, hide, move and add stations |
+| Equalizer | Presets: Off, Retro, Bass, Heavy, Pop, Jazz, Unique, Custom |
+| Sleep timer | Off, 15, 30 or 60 minutes, then pause |
+| Wheel clicks | Audible or Silent ticks when turning |
+| Bluetooth | Headphones |
+| Battery | Charge level |
+| Screen timeout | How long before the screen goes off; it dims 5 seconds before |
+| Auto off | Switches off after a while with nothing playing (never while playing or charging) |
+| Brightness | Screen brightness |
+| Reduce motion | No sliding or easing |
+| Palette | Auto, Paper (light) or Ink (dark) |
+| Rescan music | Scans the card again after you change the music |
+| About | The version |
+
+## Supported files
+
+FLAC, ALAC, MP3, AAC, Opus, Ogg Vorbis, QOA and WAV. Covers come from art embedded in the files, or a `cover`, `folder`, `front` or `albumart` JPEG or PNG next to the songs.
+
+## Not there yet
+
+- USB DAC mode: connecting to a computer always shows the drives.
+- Balance.
+- Hiding or reordering Home's sources.
+
+## If something goes wrong
+
+| What you see | What to do |
+|---|---|
+| "Update not installed" | The file isn't a NeoDial image for the Neo. Download it again and copy it again. |
+| The player doesn't start | Recovery mode: [Going back to the stock firmware](going-back-to-stock.md), which also covers writing NeoDial directly. |
+| Something else | Open an issue with a photo of the screen and what you did just before. |
