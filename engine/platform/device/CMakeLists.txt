@@ -241,6 +241,21 @@ set(ECHO_OVERLAY_IMPORTS
     utf8_next
     volume_is_internal_name
 )
+if(ECHO_BOARD STREQUAL "neo")
+    list(APPEND ECHO_OVERLAY_IMPORTS
+        fat_commit_sector
+        fat_file_sector
+        fat_find_entry
+        fat_le32
+        fat_name_matches
+        fat_read_entry
+        fat_read_run
+        fat_run_length
+        fat_sector_cached
+        fat_sector_for_update
+        fat_update_bytes
+    )
+endif()
 set(ECHO_DEVICE_LINKER_SCRIPT ${CMAKE_CURRENT_SOURCE_DIR}/board/echo_device.ld)
 set_target_properties(echo_device PROPERTIES
     SUFFIX .elf
