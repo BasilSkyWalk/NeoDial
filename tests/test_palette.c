@@ -1,6 +1,6 @@
 #include <stdio.h>
 
-#include "fosios/palette.h"
+#include "neodial/palette.h"
 
 static int failures;
 

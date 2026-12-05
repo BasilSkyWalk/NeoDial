@@ -1,4 +1,5 @@
 #include "hal/audio.h"
+#include "hal/bluetooth.h"
 #include "hal/clock.h"
 #include "hal/display.h"
 #include "hal/storage.h"
@@ -169,4 +170,66 @@ HalAudioJack hal_audio_jack(void)
 HalAudioRefusal hal_audio_refusal(void)
 {
     return (HalAudioRefusal){0};
+}
+
+static uint32_t scene_wipes;
+
+void stub_wipe_scene(void);
+
+void stub_wipe_scene(void)
+{
+    scene_wipes++;
+}
+
+uint32_t hal_system_scene_wipes(void)
+{
+    return scene_wipes;
+}
+
+static HalBluetoothStatus bluetooth;
+
+HalBluetoothStatus *stub_bluetooth(void);
+
+HalBluetoothStatus *stub_bluetooth(void)
+{
+    return &bluetooth;
+}
+
+void hal_bluetooth_set_power(bool on)
+{
+    bluetooth.state = on ? HAL_BLUETOOTH_STARTING : HAL_BLUETOOTH_OFF;
+}
+
+void hal_bluetooth_scan(void)
+{
+    bluetooth.state = HAL_BLUETOOTH_SCANNING;
+}
+
+void hal_bluetooth_stop_scan(void)
+{
+}
+
+void hal_bluetooth_connect(const HalBluetoothDevice *device)
+{
+    bluetooth.connected = *device;
+    bluetooth.state = HAL_BLUETOOTH_CONNECTING;
+}
+
+void hal_bluetooth_disconnect(void)
+{
+    bluetooth.state = HAL_BLUETOOTH_READY;
+}
+
+void hal_bluetooth_set_stream(bool on)
+{
+    bluetooth.streaming = on;
+}
+
+void hal_bluetooth_service(void)
+{
+}
+
+const HalBluetoothStatus *hal_bluetooth_status(void)
+{
+    return &bluetooth;
 }

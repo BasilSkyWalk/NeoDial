@@ -2,8 +2,8 @@
 
 #include "app/startup.h"
 #include "check.h"
-#include "fosios/prefs.h"
-#include "fosios/setup.h"
+#include "neodial/prefs.h"
+#include "neodial/setup.h"
 
 const AppStartup *app_startup_borrow(void)
 {

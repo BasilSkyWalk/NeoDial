@@ -1,6 +1,6 @@
 #include "check.h"
-#include "fosios/home.h"
-#include "fosios/motion.h"
+#include "neodial/home.h"
+#include "neodial/motion.h"
 
 static Home playing_home(void)
 {

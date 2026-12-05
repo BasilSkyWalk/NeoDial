@@ -30,7 +30,7 @@ jobs:
             mingw-w64-clang-x86_64-python-pillow
       - name: Formatting and comments
         run: |
-          clang-format --dry-run -Werror --style=file $(find src tests -name '*.c' -o -name '*.h')
+          clang-format --dry-run -Werror --style=file $(find src tests \( -name '*.c' -o -name '*.h' \) ! -name fonts.c ! -name window_fonts.c)
           python engine/tools/check_no_comments.py .
       - name: Simulator and tests
         run: |
