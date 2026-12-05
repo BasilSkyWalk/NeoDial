@@ -92,6 +92,7 @@ bool fat_write(FatVolume *volume, FatFile *file, uint32_t offset, const void *by
                uint32_t length);
 FatReserveResult fat_reserve(FatVolume *volume, const char *path, uint32_t size);
 FatReserveResult fat_grow(FatVolume *volume, const char *path, uint32_t size);
+bool fat_delete(FatVolume *volume, const char *path);
 void fat_set_new_stamp(uint32_t dos_stamp);
 uint32_t fat_new_stamp(void);
 bool fat_file_sector(FatVolume *volume, FatFile *file, uint32_t sector_index, uint32_t *lba);

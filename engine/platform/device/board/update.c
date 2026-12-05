@@ -102,6 +102,22 @@ static bool open_highest_neo(void)
     }
     return false;
 }
+
+static int image_number(void)
+{
+    return (update_path[HUNDREDS_AT] - '0') * 100 + (update_path[TENS_AT] - '0') * 10 +
+           (update_path[UNITS_AT] - '0');
+}
+
+static void remove_installed_images(void)
+{
+    for (int number = image_number(); number >= 0; number--) {
+        update_path[HUNDREDS_AT] = (char)('0' + number / 100);
+        update_path[TENS_AT] = (char)('0' + number / 10 % 10);
+        update_path[UNITS_AT] = (char)('0' + number % 10);
+        (void)fat_delete(&volume, update_path);
+    }
+}
 #endif
 
 static bool open_highest_numbered(bool small_model)
@@ -137,7 +153,11 @@ static bool open_highest_numbered(bool small_model)
 static bool open_update(UpdateStorage *storage)
 {
     EmmcInfo info;
+#ifdef ECHO_BOARD_NEO
+    BlockDevice device = {.read = emmc_volume_read, .context = NULL, .write = emmc_volume_write};
+#else
     BlockDevice device = {emmc_volume_read, NULL, NULL};
+#endif
     if (!emmc_start(&info) || !fat_mount(&volume, device) || !open_highest_numbered(info.sd_nand)) {
         return false;
     }
@@ -178,6 +198,11 @@ static void install(const UpdateFile *update, const UpdateStorage *storage, bool
     show_percent(0);
     shared->flash_rewritten = true;
     bool installed = updater_install(update, storage, (UpdateProgress){report, NULL});
+#ifdef ECHO_BOARD_NEO
+    if (installed) {
+        remove_installed_images();
+    }
+#endif
     remember(outcome(installed ? HAL_UPDATE_INSTALLED : HAL_UPDATE_FAILED, (uint8_t)last_percent));
     if (installed) {
         app_show_notice(i18n_text(stock ? STR_UPDATE_FIIO_INSTALLED : STR_UPDATE_INSTALLED),
@@ -208,6 +233,9 @@ void update_after_usb(UsbShared *state)
     if (check == UPDATE_VALID || check == UPDATE_STOCK) {
         install(&update, &storage, check == UPDATE_STOCK);
     } else if (check == UPDATE_ALREADY_INSTALLED) {
+#ifdef ECHO_BOARD_NEO
+        remove_installed_images();
+#endif
         remember(outcome(HAL_UPDATE_ALREADY_INSTALLED, 0));
     } else if (check == UPDATE_INVALID) {
         remember(outcome(HAL_UPDATE_REFUSED, (uint8_t)updater_refusal()));
