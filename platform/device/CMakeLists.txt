@@ -254,6 +254,7 @@ if(ECHO_BOARD STREQUAL "neo")
         fat_sector_cached
         fat_sector_for_update
         fat_update_bytes
+        hal_power_off
     )
 endif()
 set(ECHO_DEVICE_LINKER_SCRIPT ${CMAKE_CURRENT_SOURCE_DIR}/board/echo_device.ld)
