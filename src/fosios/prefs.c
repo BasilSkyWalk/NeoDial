@@ -2,6 +2,7 @@
 
 #include "core/hash.h"
 #include "engine/card_files.h"
+#include "fosios/song_favorites.h"
 #include "hal/storage.h"
 
 enum {
@@ -13,6 +14,7 @@ const char PREFS_PATH[] = "/.echo/fosios.bin";
 
 const CardFile INTERFACE_CARD_FILES[] = {
     {PREFS_PATH, CARD_FILE_SMALL_BYTES},
+    {SONG_FAVORITES_PATH, CARD_FILE_SMALL_BYTES},
 };
 const uint32_t INTERFACE_CARD_FILE_COUNT =
     sizeof INTERFACE_CARD_FILES / sizeof INTERFACE_CARD_FILES[0];

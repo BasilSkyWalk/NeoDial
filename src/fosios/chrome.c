@@ -70,6 +70,20 @@ void chrome_toast(Canvas *canvas, const Palette *palette, const char *text)
     draw_text(canvas, style, (Point){SCREEN_WIDTH / 2, TOAST_TOP + 16}, text);
 }
 
+void chrome_hold(Canvas *canvas, const Palette *palette, const char *text, int done, int most)
+{
+    int width = text_width(&FONT_FOSIOS_REGULAR_12, text) + 2 * TOAST_PADDING;
+    Rect pill = {(SCREEN_WIDTH - width) / 2, TOAST_TOP, width, TOAST_HEIGHT};
+    draw_pill(canvas, pill, palette->sel_bg);
+    DrawText style = {
+        .font = &FONT_FOSIOS_REGULAR_12, .color = palette->sel_ink, .align = DRAW_CENTER};
+    draw_text(canvas, style, (Point){SCREEN_WIDTH / 2, TOAST_TOP + 15}, text);
+    Rect line = {pill.x + TOAST_PADDING, TOAST_TOP + 19, width - 2 * TOAST_PADDING, 2};
+    canvas_fill_rect(canvas, line, palette->sel_mute);
+    line.width = most > 0 ? line.width * done / most : 0;
+    canvas_fill_rect(canvas, line, palette->acc);
+}
+
 void chrome_volume(Canvas *canvas, const Palette *palette, int level, int most)
 {
     draw_pill(canvas, (Rect){40, VOLUME_TOP, 160, 24}, palette->sel_bg);

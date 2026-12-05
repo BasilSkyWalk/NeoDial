@@ -4,13 +4,11 @@ static const KeyConfig KEY_CONFIG = {
     .timing =
         {
             .long_press_ms = INPUT_OK_HOLD_MS,
-            .repeat_delay_ms = INPUT_VOLUME_HOLD_MS,
-            .repeat_interval_ms = INPUT_VOLUME_REPEAT_MS,
         },
     .behaviors =
         {
-            [KEY_VOLUME_UP] = KEY_BEHAVIOR_TAP_HOLD_REPEAT,
-            [KEY_VOLUME_DOWN] = KEY_BEHAVIOR_TAP_HOLD_REPEAT,
+            [KEY_VOLUME_UP] = KEY_BEHAVIOR_PRESS,
+            [KEY_VOLUME_DOWN] = KEY_BEHAVIOR_PRESS,
             [KEY_PLAY] = KEY_BEHAVIOR_TAP_OR_HOLD,
             [KEY_MENU] = KEY_BEHAVIOR_TAP_OR_HOLD,
             [KEY_BACK] = KEY_BEHAVIOR_TAP_OR_HOLD,
@@ -20,26 +18,14 @@ static const KeyConfig KEY_CONFIG = {
         },
     .long_press_ms =
         {
-            [KEY_VOLUME_UP] = INPUT_VOLUME_HOLD_MS,
-            [KEY_VOLUME_DOWN] = INPUT_VOLUME_HOLD_MS,
             [KEY_PLAY] = INPUT_OK_HOLD_MS,
             [KEY_POWER] = INPUT_POWER_HOLD_MS,
         },
 };
 
-static bool is_volume(Key key)
+static bool is_side(Key key)
 {
     return key == KEY_VOLUME_UP || key == KEY_VOLUME_DOWN;
-}
-
-static int volume_slot(Key key)
-{
-    return key == KEY_VOLUME_UP ? 0 : 1;
-}
-
-static int volume_direction(Key key)
-{
-    return key == KEY_VOLUME_UP ? 1 : -1;
 }
 
 void input_init(Input *input)
@@ -49,36 +35,64 @@ void input_init(Input *input)
     wheel_speed_init(&input->wheel, INPUT_FAST_CLICKS, INPUT_FAST_WINDOW_MS);
 }
 
-void input_key(Input *input, HalKeyTransition transition)
+static void queue(Input *input, InputKind kind, uint32_t time_ms)
 {
+    if (input->pending_count < INPUT_PENDING) {
+        input->pending[input->pending_count++] =
+            (InputAction){.kind = kind, .direction = input->side.direction, .time_ms = time_ms};
+    }
+}
+
+static void side_key(Input *input, HalKeyTransition transition)
+{
+    SideKey *side = &input->side;
+    int direction = transition.key == KEY_VOLUME_UP ? 1 : -1;
     if (transition.pressed) {
-        key_tracker_key_down(&input->keys, transition.key, transition.time_ms);
+        if (side->down && side->shown) {
+            queue(input, INPUT_VOLUME_RELEASE, transition.time_ms);
+        }
+        *side = (SideKey){.down = true, .direction = direction, .down_ms = transition.time_ms};
+        queue(input, INPUT_VOLUME, transition.time_ms);
         return;
     }
-    const KeyState *state = &input->keys.states[transition.key];
-    bool was_held = state->held && state->long_press_sent;
-    key_tracker_key_up(&input->keys, transition.key, transition.time_ms);
-    if (is_volume(transition.key) && was_held) {
-        input->volume_released[volume_slot(transition.key)] = true;
+    if (!side->down || side->direction != direction) {
+        return;
+    }
+    side->down = false;
+    if (side->shown) {
+        queue(input, INPUT_VOLUME_RELEASE, transition.time_ms);
+    }
+}
+
+void input_key(Input *input, HalKeyTransition transition)
+{
+    if (is_side(transition.key)) {
+        side_key(input, transition);
+        return;
+    }
+    if (transition.pressed) {
+        key_tracker_key_down(&input->keys, transition.key, transition.time_ms);
+    } else {
+        key_tracker_key_up(&input->keys, transition.key, transition.time_ms);
     }
 }
 
 void input_update(Input *input, uint32_t now_ms)
 {
     key_tracker_update(&input->keys, now_ms);
-}
-
-static InputAction volume_action(KeyEvent event, uint32_t time_ms)
-{
-    InputAction action = {.direction = volume_direction(event.key), .time_ms = time_ms};
-    if (event.gesture == KEY_GESTURE_PRESS) {
-        action.kind = INPUT_VOLUME;
-    } else if (event.gesture == KEY_GESTURE_LONG_PRESS) {
-        action.kind = INPUT_VOLUME_HOLD;
-    } else {
-        action.kind = INPUT_VOLUME_REPEAT;
+    SideKey *side = &input->side;
+    if (!side->down) {
+        return;
     }
-    return action;
+    uint32_t held = now_ms - side->down_ms;
+    if (!side->shown && held >= INPUT_SKIP_SHOW_MS) {
+        side->shown = true;
+        queue(input, INPUT_SKIP_SHOW, now_ms);
+    }
+    if (!side->skipped && held >= INPUT_SKIP_HOLD_MS) {
+        side->skipped = true;
+        queue(input, INPUT_SKIP, now_ms);
+    }
 }
 
 static bool action_of(Input *input, KeyEvent event, uint32_t time_ms, InputAction *action)
@@ -95,13 +109,11 @@ static bool action_of(Input *input, KeyEvent event, uint32_t time_ms, InputActio
     case KEY_PLAY:
         *action = (InputAction){.kind = held ? INPUT_HOME : INPUT_OK, .time_ms = time_ms};
         return true;
-    case KEY_VOLUME_UP:
-    case KEY_VOLUME_DOWN:
-        *action = volume_action(event, time_ms);
-        return true;
     case KEY_POWER:
         *action = (InputAction){.kind = held ? INPUT_POWER_HOLD : INPUT_POWER, .time_ms = time_ms};
         return true;
+    case KEY_VOLUME_UP:
+    case KEY_VOLUME_DOWN:
     case KEY_MENU:
     case KEY_BACK:
         return false;
@@ -109,20 +121,24 @@ static bool action_of(Input *input, KeyEvent event, uint32_t time_ms, InputActio
     return false;
 }
 
-static bool next_release(Input *input, InputAction *action)
+static bool next_pending(Input *input, InputAction *action)
 {
-    for (int slot = 0; slot < 2; slot++) {
-        if (input->volume_released[slot]) {
-            input->volume_released[slot] = false;
-            *action = (InputAction){.kind = INPUT_VOLUME_RELEASE, .direction = slot == 0 ? 1 : -1};
-            return true;
-        }
+    if (input->pending_count == 0) {
+        return false;
     }
-    return false;
+    *action = input->pending[0];
+    input->pending_count--;
+    for (int index = 0; index < input->pending_count; index++) {
+        input->pending[index] = input->pending[index + 1];
+    }
+    return true;
 }
 
 bool input_next(Input *input, InputAction *action)
 {
+    if (next_pending(input, action)) {
+        return true;
+    }
     KeyEvent event;
     uint32_t time_ms = 0;
     while (key_tracker_next_timed_event(&input->keys, &event, &time_ms)) {
@@ -130,5 +146,5 @@ bool input_next(Input *input, InputAction *action)
             return true;
         }
     }
-    return next_release(input, action);
+    return false;
 }

@@ -36,6 +36,7 @@
 #include "fosios/row_list.h"
 #include "fosios/setup.h"
 #include "fosios/shelf.h"
+#include "fosios/song_favorites.h"
 #include "fosios/spoken_lists.h"
 #include "fosios/station_editor.h"
 #include "fosios/station_player.h"
@@ -75,7 +76,9 @@ enum {
     HOME_PLAYING_SLOT = 8,
     HOME_SHELF_SLOT = 9,
     RADIO_SLOT = 10,
-    SEEK_APPLY_MS = 200,
+    QUEUE_COUNT_MOST = 99,
+    VOLUME_FAST_STEPS = 3,
+    WINDOW_STALE = -1000,
     CLICK_LEVEL = 18000,
     STATIC_WHILE_TUNING = BAND_STATIC_MOST / 3,
     NO_ALBUM = -1
@@ -107,6 +110,13 @@ typedef struct ToastNote {
     uint32_t until_ms;
 } ToastNote;
 
+typedef struct SideHold {
+    bool active;
+    int direction;
+    uint32_t started_ms;
+    const char *text;
+} SideHold;
+
 typedef struct FosiosApp {
     const Palette *palette;
     Input input;
@@ -125,13 +135,21 @@ typedef struct FosiosApp {
     uint32_t library_letter_until_ms;
     TrackList tracks;
     NowPlaying now_playing;
-    PlayQueueCursor cursors[NOW_PLAYING_AROUND];
-    StationAhead ahead[NOW_PLAYING_LOOK_AHEAD];
+    PlayQueueCursor window_cursors[NOW_PLAYING_WINDOW];
+    int16_t window_up_next[NOW_PLAYING_WINDOW];
+    StationAhead ahead[DIAL_STATION_AHEAD];
     int around_track;
+    int window_centre;
+    int queue_earlier;
+    int queue_later;
+    bool now_favourite;
+    SongFavorites songs;
     char context[CATALOG_TEXT_BYTES + 16];
     char format[24];
-    int32_t seek_pending_ms;
-    uint32_t seek_applied_ms;
+    char skip_note[CATALOG_TEXT_BYTES + 16];
+    uint32_t volume_turn_until_ms;
+    uint8_t volume_before;
+    SideHold hold;
     CoverArt shelf_art;
     CoverArt tracks_art;
     int full_album;
@@ -1030,7 +1048,7 @@ static void go_home(void)
     drop_moving_station();
     app.leaving = top();
     app.depth = 1;
-    app.now_playing.seeking = 0;
+    dial_drop(&app.now_playing.dial);
     app.summaries_stale = true;
     home_point_at(&app.home, app.opened, app.now_ms);
     slide_start(&app.slide, -1, app.now_ms, app.reduce_motion);
@@ -1067,88 +1085,266 @@ static void play_from_tracks(void)
     open_now_playing();
 }
 
-static void play_ahead(void)
+static bool single_album(void)
 {
-    int ahead = app.now_playing.preview - 1;
+    return !app.radio.active && app.player.queue.plan.source.kind == BROWSE_ALBUM_TRACKS;
+}
+
+static DialContext dial_context(void)
+{
+    PlayerStatus status = playback();
+    return (DialContext){.now_ms = app.now_ms,
+                         .station = app.radio.active,
+                         .single_album = single_album(),
+                         .track = status.has_track ? status.track : -1,
+                         .position_ms = status.position_ms,
+                         .duration_ms = status.duration_ms,
+                         .mode = dial_mode_of(status.shuffle, status.repeat),
+                         .earlier = app.queue_earlier,
+                         .later = app.queue_later};
+}
+
+static void play_if_paused(void)
+{
+    if (playback().state == PLAYER_PAUSED) {
+        player_toggle_pause(&app.player);
+    }
+}
+
+static void play_ahead(int index)
+{
     if (station_player_tune(&app.radio, &app.player, &app.stations, app.radio.station,
-                            app.ahead[ahead].starts)) {
+                            app.ahead[index].starts)) {
         app.radio.live = false;
         radio_context();
-        if (playback().state == PLAYER_PAUSED) {
-            player_toggle_pause(&app.player);
-        }
+        play_if_paused();
     }
-    now_playing_open(&app.now_playing);
     app.around_track = -1;
 }
 
-static void now_playing_ok(void)
+static int window_slot(int offset)
 {
-    if (!now_playing_previewing(&app.now_playing)) {
+    return offset - app.now_playing.centre + NOW_PLAYING_REACH;
+}
+
+static void play_queue_offset(int offset)
+{
+    int slot = window_slot(offset);
+    if (slot < 0 || slot >= NOW_PLAYING_WINDOW || !app.now_playing.window[slot].valid) {
+        return;
+    }
+    if (app.radio.active) {
+        play_ahead(offset - 1);
+        return;
+    }
+    int up_next = app.window_up_next[slot];
+    bool started = up_next >= 0 ? player_jump_to_up_next(&app.player, (uint16_t)up_next)
+                                : player_jump_to_queue(&app.player, app.window_cursors[slot]);
+    if (started) {
+        play_if_paused();
+    }
+    app.around_track = -1;
+}
+
+static void set_mode(DialMode mode)
+{
+    static const uint8_t SHUFFLES[DIAL_MODES] = {SHUFFLE_OFF, SHUFFLE_SONGS, SHUFFLE_ALBUMS,
+                                                 SHUFFLE_OFF, SHUFFLE_OFF};
+    static const uint8_t REPEATS[DIAL_MODES] = {REPEAT_OFF, REPEAT_ALL, REPEAT_ALL, REPEAT_ALL,
+                                                REPEAT_ONE};
+    PlayerStatus status = playback();
+    if (status.shuffle != (ShuffleMode)SHUFFLES[mode]) {
+        player_set_shuffle(&app.player, (ShuffleMode)SHUFFLES[mode], app.now_ms);
+    }
+    if (status.repeat != (RepeatMode)REPEATS[mode]) {
+        player_set_repeat(&app.player, (RepeatMode)REPEATS[mode]);
+    }
+    app.around_track = -1;
+}
+
+static void toggle_favourite(void)
+{
+    PlayerStatus status = playback();
+    if (!status.has_track) {
+        return;
+    }
+    FavoriteResult result = song_favorites_toggle(&app.songs, status.track);
+    static const char *const NOTES[] = {"Added to favourites", "Removed from favourites",
+                                        "Favourites are full"};
+    show_toast(result.saved ? NOTES[result.change] : "Can't save favourites");
+    app.now_favourite = song_favorites_contains(&app.songs, status.track);
+}
+
+static void act_on_dial(DialResult result)
+{
+    switch (result.effect) {
+    case DIAL_NOTHING:
+        return;
+    case DIAL_PAUSE:
         if (playback().state == PLAYER_PLAYING) {
             time_shift();
         }
         player_toggle_pause(&app.player);
         return;
-    }
-    if (app.radio.active) {
-        play_ahead();
+    case DIAL_SEEK:
+        time_shift();
+        player_seek(&app.player, result.position_ms);
+        return;
+    case DIAL_PLAY_NOW:
+        play_queue_offset(result.queue_offset);
+        app.now_playing.dial.queue_shown = 0;
+        return;
+    case DIAL_SET_MODE:
+        set_mode(result.mode);
+        return;
+    case DIAL_FAVOURITE:
+        toggle_favourite();
+        return;
+    case DIAL_NOT_ON_STATION:
+        show_toast("A station plays in its own order");
         return;
     }
-    int slot = app.now_playing.preview + NOW_PLAYING_LOOK_BACK;
-    if (player_jump_to_queue(&app.player, app.cursors[slot])) {
-        if (playback().state == PLAYER_PAUSED) {
-            player_toggle_pause(&app.player);
-        }
-    }
-    now_playing_open(&app.now_playing);
-    app.around_track = -1;
 }
 
-static void start_seeking(int direction)
+static void now_playing_ok(void)
 {
-    time_shift();
-    app.now_playing.seeking = direction;
-    app.now_playing.seek_started_ms = app.now_ms;
-    app.seek_applied_ms = app.now_ms;
-    app.seek_pending_ms = 0;
+    DialContext context = dial_context();
+    act_on_dial(dial_ok(&app.now_playing.dial, &context));
 }
 
-static void apply_seek(void)
+static void volume_step(int delta)
+{
+    player_change_volume(&app.player, delta);
+    app.volume_turn_until_ms = app.now_ms + DIAL_VOLUME_MS;
+    if (!app.display_on) {
+        return;
+    }
+    if (top() == SCREEN_NOW_PLAYING) {
+        dial_show_volume(&app.now_playing.dial, playback().volume, app.now_ms);
+    } else {
+        app.volume_until_ms = app.now_ms + CHROME_VOLUME_MS;
+    }
+}
+
+static bool can_go_next(PlayerStatus status)
+{
+    PlayQueueCursor cursor;
+    return app.radio.active || app.player.up_next.count > 0 ||
+           play_queue_neighbor(&app.player.queue, 1, false, &cursor) || status.repeat == REPEAT_ALL;
+}
+
+static bool can_go_back(PlayerStatus status)
+{
+    PlayQueueCursor cursor;
+    return !app.radio.active && status.position_ms <= PLAYER_RESTART_THRESHOLD_MS &&
+           (app.player.from_up_next || play_queue_neighbor(&app.player.queue, -1, false, &cursor));
+}
+
+static const char *skip_text(int direction)
 {
     PlayerStatus status = playback();
-    int64_t target = (int64_t)status.position_ms + app.seek_pending_ms;
-    int64_t last = status.duration_ms > 1000 ? (int64_t)status.duration_ms - 1000 : 0;
-    target = target < 0 ? 0 : (target > last ? last : target);
-    if (app.seek_pending_ms != 0) {
-        player_seek(&app.player, (uint32_t)target);
+    if (!status.has_track) {
+        return "Nothing is playing";
     }
-    app.seek_pending_ms = 0;
-    app.seek_applied_ms = app.now_ms;
+    if (direction > 0) {
+        return can_go_next(status) ? "Next song \xE2\x80\xBA" : "That's the last song";
+    }
+    return can_go_back(status) ? "\xE2\x80\xB9 Previous song" : "\xE2\x80\xB9 From the start";
 }
 
-static void stop_seeking(void)
+static void note_skip(const char *what)
 {
-    apply_seek();
-    app.now_playing.seeking = 0;
+    CatalogTrack track;
+    PlayerStatus status = playback();
+    StringBuilder note = string_builder_make(app.skip_note, sizeof app.skip_note);
+    string_builder_append(&note, what);
+    if (status.has_track && catalog_track(library(), status.track, &track)) {
+        string_builder_append(&note, " \xC2\xB7 ");
+        string_builder_append(&note, track.title);
+    }
+    show_toast(app.skip_note);
 }
 
-static void follow_seek(uint32_t elapsed)
+static void skip_song(int direction)
 {
-    if (app.now_playing.seeking == 0) {
+    PlayerStatus status = playback();
+    if (!status.has_track || (direction > 0 && !can_go_next(status))) {
         return;
     }
-    int32_t rate = (int32_t)now_playing_seek_rate(&app.now_playing, app.now_ms);
-    app.seek_pending_ms += app.now_playing.seeking * rate * (int32_t)elapsed;
-    if (app.now_ms - app.seek_applied_ms >= SEEK_APPLY_MS) {
-        apply_seek();
+    const char *what = NULL;
+    if (direction > 0) {
+        player_skip(&app.player, 1);
+        what = "Next";
+    } else if (can_go_back(status)) {
+        player_skip(&app.player, -1);
+        what = "Previous";
+    } else {
+        player_seek(&app.player, 0);
+    }
+    time_shift();
+    dial_drop(&app.now_playing.dial);
+    app.around_track = -1;
+    if (!app.display_on || top() == SCREEN_NOW_PLAYING) {
+        return;
+    }
+    if (what == NULL) {
+        show_toast("From the start");
+    } else {
+        note_skip(what);
     }
 }
 
-static void change_volume(int direction)
+static void side_press(int direction)
 {
-    player_change_volume(&app.player, direction);
-    app.volume_until_ms = app.now_ms + CHROME_VOLUME_MS;
+    app.hold.active = false;
+    app.volume_before = playback().volume;
+    volume_step(direction);
+}
+
+static void side_hold_shows(int direction)
+{
+    player_change_volume(&app.player, (int)app.volume_before - (int)playback().volume);
+    app.volume_until_ms = 0;
+    app.volume_turn_until_ms = 0;
+    dial_hide_volume(&app.now_playing.dial, app.now_ms);
+    app.hold = (SideHold){.active = true,
+                          .direction = direction,
+                          .started_ms = app.now_ms,
+                          .text = skip_text(direction)};
+}
+
+static bool act_on_side(InputAction action)
+{
+    switch (action.kind) {
+    case INPUT_VOLUME:
+        side_press(action.direction);
+        return true;
+    case INPUT_SKIP_SHOW:
+        side_hold_shows(action.direction);
+        return true;
+    case INPUT_SKIP:
+        app.hold.active = false;
+        skip_song(action.direction);
+        return true;
+    case INPUT_VOLUME_RELEASE:
+        app.hold.active = false;
+        return true;
+    case INPUT_TURN:
+    case INPUT_OK:
+    case INPUT_HOME:
+    case INPUT_POWER:
+    case INPUT_POWER_HOLD:
+        return false;
+    }
+    return false;
+}
+
+static bool turn_is_volume(InputAction action)
+{
+    if (action.kind != INPUT_TURN || (int32_t)(app.volume_turn_until_ms - app.now_ms) <= 0) {
+        return false;
+    }
+    return !app.display_on || top() != SCREEN_NOW_PLAYING || app.now_playing.dial.grab == DIAL_FREE;
 }
 
 static void remember(void)
@@ -1192,7 +1388,6 @@ static void set_display(bool on)
     if (on) {
         frame_diff_forget(&frame_diff);
         app.depth = 1;
-        app.now_playing.seeking = 0;
         app.slide.active = false;
         app.summaries_stale = true;
         refresh_view();
@@ -1201,6 +1396,7 @@ static void set_display(bool on)
         remember();
         player_save(&app.player);
     }
+    dial_drop(&app.now_playing.dial);
 }
 
 static bool history_on(void)
@@ -1242,12 +1438,6 @@ static void act_in_the_dark(InputAction action)
     case INPUT_OK:
         player_toggle_pause(&app.player);
         return;
-    case INPUT_VOLUME:
-        change_volume(action.direction);
-        return;
-    case INPUT_VOLUME_HOLD:
-        player_skip(&app.player, action.direction);
-        return;
     case INPUT_POWER:
         set_display(true);
         return;
@@ -1256,7 +1446,9 @@ static void act_in_the_dark(InputAction action)
         return;
     case INPUT_TURN:
     case INPUT_HOME:
-    case INPUT_VOLUME_REPEAT:
+    case INPUT_VOLUME:
+    case INPUT_SKIP_SHOW:
+    case INPUT_SKIP:
     case INPUT_VOLUME_RELEASE:
         return;
     }
@@ -1279,9 +1471,11 @@ static void turn(InputAction action)
     case SCREEN_TRACKS:
         pointer_list_turn(&app.tracks.list, action.direction);
         return;
-    case SCREEN_NOW_PLAYING:
-        (void)now_playing_turn(&app.now_playing, action.direction, app.now_ms);
+    case SCREEN_NOW_PLAYING: {
+        DialContext context = dial_context();
+        dial_turn(&app.now_playing.dial, action.direction, action.fast, &context);
         return;
+    }
     case SCREEN_RADIO:
         tuner_turn(&app.tuner, action.direction, app.now_ms);
         return;
@@ -1389,31 +1583,16 @@ static void act_on_screen(InputAction action)
     case INPUT_HOME:
         go_home();
         return;
-    case INPUT_VOLUME:
-        change_volume(action.direction);
-        return;
-    case INPUT_VOLUME_HOLD:
-        if (top() == SCREEN_NOW_PLAYING && has_track()) {
-            start_seeking(action.direction);
-        } else {
-            change_volume(action.direction);
-        }
-        return;
-    case INPUT_VOLUME_REPEAT:
-        if (top() != SCREEN_NOW_PLAYING) {
-            change_volume(action.direction);
-        }
-        return;
     case INPUT_POWER:
         set_display(false);
         return;
     case INPUT_POWER_HOLD:
         power_off();
         return;
+    case INPUT_VOLUME:
+    case INPUT_SKIP_SHOW:
+    case INPUT_SKIP:
     case INPUT_VOLUME_RELEASE:
-        if (app.now_playing.seeking != 0) {
-            stop_seeking();
-        }
         return;
     }
 }
@@ -1433,7 +1612,11 @@ static void read_input(void)
         if (app.display_on && action.kind == INPUT_TURN && app.prefs.wheel_clicks) {
             hal_audio_click(CLICK_LEVEL);
         }
-        if (app.display_on) {
+        if (turn_is_volume(action)) {
+            volume_step(action.direction * (action.fast ? VOLUME_FAST_STEPS : 1));
+        } else if (act_on_side(action)) {
+            continue;
+        } else if (app.display_on) {
             act_on_screen(action);
         } else {
             act_in_the_dark(action);
@@ -1456,11 +1639,14 @@ static void draw_placeholder(Canvas *canvas)
 static NowPlayingLook now_playing_look(void)
 {
     PlayerStatus status = playback();
-    int64_t position = (int64_t)status.position_ms + app.seek_pending_ms;
-    position = position < 0 ? 0 : position;
-    position = position > status.duration_ms ? status.duration_ms : position;
     NowPlayingState state = {.playing = status.state == PLAYER_PLAYING,
-                             .position_ms = (uint32_t)position,
+                             .station = app.radio.active,
+                             .single_album = single_album(),
+                             .favourite = app.now_favourite,
+                             .mode = dial_mode_of(status.shuffle, status.repeat),
+                             .earlier = app.queue_earlier,
+                             .later = app.queue_later,
+                             .position_ms = status.position_ms,
                              .duration_ms = status.duration_ms,
                              .context = app.context[0] != '\0' ? app.context : "NOW PLAYING",
                              .format = app.format};
@@ -1585,7 +1771,14 @@ static void draw_shifted(Canvas *canvas, ScreenKind screen, int dx)
 
 static void draw_overlays(Canvas *canvas)
 {
-    if (app.now_ms < app.volume_until_ms) {
+    if (app.hold.active) {
+        uint32_t held = app.now_ms - app.hold.started_ms;
+        int most = INPUT_SKIP_HOLD_MS - INPUT_SKIP_SHOW_MS;
+        chrome_hold(canvas, app.palette, app.hold.text, held > (uint32_t)most ? most : (int)held,
+                    most);
+        return;
+    }
+    if (top() != SCREEN_NOW_PLAYING && app.now_ms < app.volume_until_ms) {
         chrome_volume(canvas, app.palette, playback().volume, HAL_AUDIO_VOLUME_MAX);
     }
     if (app.toast.text != NULL && app.now_ms < app.toast.until_ms) {
@@ -1708,7 +1901,7 @@ static bool animating(void)
     }
     return app.intro || app.slide.active || app.home.position != rest || lists_moving ||
            shelf_animating(&app.shelf, app.now_ms) ||
-           now_playing_animating(&app.now_playing, app.now_ms) ||
+           dial_animating(&app.now_playing.dial, app.now_ms) || app.hold.active ||
            (top() == SCREEN_RADIO &&
             (tuner_animating(&app.tuner) || tuner_clarity(&app.tuner) < BAND_ONE)) ||
            app.home.selected != app.home.readout ||
@@ -1746,56 +1939,133 @@ static bool step_queue(PlayQueueCursor from, int direction, PlayQueueCursor *nex
     return play_queue_step(&app.player.queue, from, direction, false, next);
 }
 
-static void fill_direction(int direction, int reach)
+static int count_direction(int direction)
 {
     PlayQueueCursor cursor;
+    int count = 0;
     bool found = play_queue_neighbor(&app.player.queue, direction, false, &cursor);
-    for (int step = 1; step <= reach && found; step++) {
-        NowPlayingTrack *entry = now_playing_track(&app.now_playing, step * direction);
-        uint16_t track;
-        entry->valid = play_queue_track_at(&app.player.queue, cursor, &track) &&
-                       catalog_track(library(), track, &entry->track);
-        if (entry->valid) {
-            app.cursors[step * direction + NOW_PLAYING_LOOK_BACK] = cursor;
-            entry->art = half_art(step * direction + NOW_PLAYING_LOOK_BACK, entry->track.album);
-        }
+    while (found && count < QUEUE_COUNT_MOST) {
+        count++;
         found = step_queue(cursor, direction, &cursor);
     }
+    return count;
 }
 
-static void fill_ahead(void)
+static void count_queue(void)
 {
-    int count = station_player_ahead(&app.radio, library(), &app.stations, app.ahead,
-                                     NOW_PLAYING_LOOK_AHEAD);
-    for (int step = 1; step <= count; step++) {
-        NowPlayingTrack *entry = now_playing_track(&app.now_playing, step);
-        entry->valid = catalog_track(library(), app.ahead[step - 1].track, &entry->track);
-        if (entry->valid) {
-            entry->art = half_art(step + NOW_PLAYING_LOOK_BACK, entry->track.album);
-        }
-    }
-}
-
-static void fill_around(void)
-{
-    PlayerStatus status = playback();
-    int current = status.has_track ? status.track : -1;
-    if (current == app.around_track) {
+    if (app.radio.active) {
+        app.queue_earlier = 0;
+        app.queue_later = station_player_ahead(&app.radio, library(), &app.stations, app.ahead,
+                                               DIAL_STATION_AHEAD);
         return;
     }
-    app.around_track = current;
-    for (int offset = -NOW_PLAYING_LOOK_BACK; offset <= NOW_PLAYING_LOOK_AHEAD; offset++) {
-        now_playing_track(&app.now_playing, offset)->valid = false;
+    int later = app.player.up_next.count + count_direction(1);
+    app.queue_later = later > QUEUE_COUNT_MOST ? QUEUE_COUNT_MOST : later;
+    app.queue_earlier = count_direction(-1) + (app.player.from_up_next ? 1 : 0);
+}
+
+static bool queue_entry(int offset, PlayQueueCursor *cursor, int *up_next)
+{
+    const UpNext *waiting = &app.player.up_next;
+    *up_next = -1;
+    if (offset > 0 && offset <= waiting->count) {
+        *up_next = offset - 1;
+        return true;
     }
-    NowPlayingTrack *now = now_playing_track(&app.now_playing, 0);
-    now->valid = current >= 0 && catalog_track(library(), (uint16_t)current, &now->track);
-    if (now->valid && app.radio.active) {
-        now->art = full_art(now->track.album);
-        fill_ahead();
-    } else if (now->valid) {
-        now->art = full_art(now->track.album);
-        fill_direction(1, NOW_PLAYING_LOOK_AHEAD);
-        fill_direction(-1, NOW_PLAYING_LOOK_BACK);
+    int direction = offset > 0 ? 1 : -1;
+    int steps = offset > 0 ? offset - waiting->count : -offset;
+    PlayQueueCursor at = app.player.queue.cursor;
+    if (direction < 0 && app.player.from_up_next) {
+        steps--;
+    }
+    if (steps > 0 && !play_queue_neighbor(&app.player.queue, direction, false, &at)) {
+        return false;
+    }
+    for (int step = 1; step < steps; step++) {
+        if (!step_queue(at, direction, &at)) {
+            return false;
+        }
+    }
+    *cursor = at;
+    return true;
+}
+
+static bool track_at_offset(int offset, int slot, uint16_t *track)
+{
+    PlayerStatus status = playback();
+    if (offset == 0) {
+        *track = status.track;
+        return status.has_track;
+    }
+    if (offset < -app.queue_earlier || offset > app.queue_later) {
+        return false;
+    }
+    if (app.radio.active) {
+        *track = app.ahead[offset - 1].track;
+        return true;
+    }
+    int up_next = -1;
+    PlayQueueCursor cursor = {0};
+    if (!queue_entry(offset, &cursor, &up_next)) {
+        return false;
+    }
+    app.window_up_next[slot] = (int16_t)up_next;
+    app.window_cursors[slot] = cursor;
+    if (up_next >= 0) {
+        *track = app.player.up_next.tracks[up_next];
+        return true;
+    }
+    return play_queue_track_at(&app.player.queue, cursor, track);
+}
+
+static void fill_window(int centre)
+{
+    NowPlaying *screen = &app.now_playing;
+    screen->centre = centre;
+    app.window_centre = centre;
+    for (int slot = 0; slot < NOW_PLAYING_WINDOW; slot++) {
+        int offset = centre + slot - NOW_PLAYING_REACH;
+        NowPlayingEntry *entry = &screen->window[slot];
+        uint16_t track = 0;
+        LibraryTrack record;
+        entry->valid =
+            track_at_offset(offset, slot, &track) && catalog_track(library(), track, &entry->track);
+        if (!entry->valid) {
+            continue;
+        }
+        entry->number = library_read_track(library(), track, &record) ? record.number : 0;
+        entry->art = offset == centre
+                         ? full_art(entry->track.album)
+                         : half_art(((offset % NOW_PLAYING_WINDOW) + NOW_PLAYING_WINDOW) %
+                                        NOW_PLAYING_WINDOW,
+                                    entry->track.album);
+    }
+}
+
+static void prepare_now_playing(void)
+{
+    PlayerStatus status = playback();
+    NowPlaying *screen = &app.now_playing;
+    int current = status.has_track ? status.track : -1;
+    if (current != app.around_track) {
+        app.around_track = current;
+        screen->now.valid =
+            current >= 0 && catalog_track(library(), (uint16_t)current, &screen->now.track);
+        app.now_favourite =
+            screen->now.valid && song_favorites_contains(&app.songs, (uint16_t)current);
+        count_queue();
+        app.window_centre = WINDOW_STALE;
+    }
+    if (!screen->now.valid) {
+        return;
+    }
+    DialGrab grab = screen->dial.grab;
+    bool sliding = now_playing_sliding(screen, single_album());
+    if ((sliding || grab == DIAL_GRAB_QUEUE) && app.window_centre != screen->dial.queue) {
+        fill_window(screen->dial.queue);
+    }
+    if (!sliding) {
+        screen->now.art = full_art(screen->now.track.album);
     }
 }
 
@@ -1906,7 +2176,7 @@ static void prepare_screen(ScreenKind screen)
         app.tracks_art = full_art(app.tracks.cover_album);
         return;
     case SCREEN_NOW_PLAYING:
-        fill_around();
+        prepare_now_playing();
         return;
     case SCREEN_HOME:
         prepare_home();
@@ -1958,7 +2228,8 @@ static void update_screens(uint32_t fraction)
     pointer_list_update(&app.library_rows[0].list, fraction);
     pointer_list_update(&app.library_rows[1].list, fraction);
     pointer_list_update(&app.tracks.list, fraction);
-    now_playing_update(&app.now_playing, app.now_ms, fraction);
+    DialContext context = dial_context();
+    act_on_dial(dial_update(&app.now_playing.dial, &context, fraction));
     tuner_update(&app.tuner, app.now_ms, fraction);
     pointer_list_update(&app.settings_list.list, fraction);
     pointer_list_update(&app.editor.list.list, fraction);
@@ -2085,8 +2356,12 @@ static void build_stations(void)
     uint32_t bytes = 0;
     player_release_output(&app.player);
     void *memory = hal_system_borrow_listing(&bytes);
-    StationFactsSource facts =
-        history_facts_open(&history, library(), memory, bytes, app.clock.clock.zone, today());
+    StationFactsSource facts = history_facts_open(&history,
+                                                  (HistoryFactsPlace){.library = library(),
+                                                                      .songs = &app.songs,
+                                                                      .zone = app.clock.clock.zone,
+                                                                      .today = today()},
+                                                  memory, bytes);
     (void)station_file_build(library(), &app.stations, &station_totals, &facts,
                              show_station_progress);
 }
@@ -2160,6 +2435,7 @@ ECHO_STARTUP_CODE static void start_engine(void)
     equalizer_store_apply(&app.equalizer);
     cover_cache_open(&app.covers, &app.library.library);
     spoken_store_load(&app.spoken, &app.library.library);
+    song_favorites_load(&app.songs, &app.library.library);
     player_set_resume(&app.player, spoken_store_resume(&app.spoken));
     bluetooth_link_start(&app.bluetooth, NULL, hal_clock_milliseconds());
 }
@@ -2176,6 +2452,8 @@ ECHO_STARTUP_CODE static void start_up(void)
     app.stack[0] = SCREEN_HOME;
     app.full_album = NO_ALBUM;
     app.around_track = -1;
+    app.window_centre = WINDOW_STALE;
+    dial_init(&app.now_playing.dial);
     hal_power_confirm_start(false);
     hal_display_set_rotation(HAL_DISPLAY_PORTRAIT);
     input_init(&app.input);
@@ -2228,7 +2506,6 @@ void app_step(void)
     }
     step_bluetooth();
     read_input();
-    follow_seek(elapsed);
     if (app.display_on) {
         update_screens(motion_ease_fraction(elapsed, app.reduce_motion));
     }

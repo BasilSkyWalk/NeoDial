@@ -11,6 +11,7 @@ Dial lives in **its own repo** and uses **echopod as its engine**. Since 2026-12
 ## 0. How to use this document
 
 - **This spec decides behaviour.** Where the spec and the prototype disagree on behaviour, the spec wins.
+- **Now Playing and the side buttons** are specified in `docs/now-playing.md`, with their own prototype `docs/prototype-now-playing.html`. That file wins over this one and over both prototypes for those parts.
 - **The prototype decides look and feel.** Layout, sizes, colours, timings and motion come from `dial-prototype.html`. Open it in a browser, and read its drawing code (`drawHome`, `drawTuner`, `drawNP`, `drawShelf`, `drawAlbum`, `drawLists`, `drawSettings`, `drawList`) for exact coordinates. The screen in the prototype is drawn at the real 240 × 320 size.
 - **Things marked _Measure_** are unknowns that only the real hardware can answer. Don't guess them; leave them as named constants and report the measured values.
 - **Things marked _Decide_** are open product decisions. Implement the default given, behind a constant or setting, and list them in the pull request.
@@ -87,7 +88,8 @@ Each hook lands in echopod, with tests, before the Dial milestone that needs it.
 | E7 | **Listening history queries** | For a track or album: play count, last played time, and plays by hour of day. | M3 |
 | E8 | **Queue provider** | Let the interface supply "what plays next" as a callback (a station's schedule), as well as a fixed list, while keeping gapless look-ahead. Start a track at an offset. | M3 |
 | E9 | **Output mixer source** | Mix an extra source (noise, a tick) into the output on core 0 at a gain that can change smoothly, on wired and Bluetooth output, and play it alone when no track is playing. | M3 |
-| E10 | **Audio tap** | A callback with each block of output samples and the track position it belongs to, for loudness capture, called only while playing at normal speed. | M4 |
+| E10 | **Audio tap** | A callback with each block of output samples and the track position it belongs to, for loudness capture, called only while playing at normal speed. Not needed since the loudness ring was dropped (section 9). | M4 |
+| E11 | **Song favourites** | Not needed as an engine change: Dial keeps a song favourites store keyed by the existing `listen_stats_track_key` (artist, album and title), saved as `/.echo/song_favorites.bin` (`docs/now-playing.md` section 10). | M2 |
 
 If a hook turns out to need a different shape, change it in echopod; don't work around it in Dial.
 
@@ -102,7 +104,7 @@ dial/
   platform/          thin wrappers that build the engine's sim and device platforms with Dial's interface
   tests/
   tools/             release packaging on top of echopod's Neo tools
-  docs/              SPEC.md, prototype.html, neo-hardware.md
+  docs/              SPEC.md, now-playing.md, prototype.html, prototype-now-playing.html, neo-hardware.md
 ```
 
 Keep to the engine's rules inside Dial too: no heap, static screen instances, module boundaries enforced by CMake, and the device RAM budget (section 12).
@@ -147,22 +149,22 @@ Write the results to `docs/neo-hardware.md`.
 1. **Turning looks; OK acts.** The one exception is the Radio screen, where tuning is the action.
 2. **One click, one step**, with a fixed orange pointer and content moving under it, on every screen.
 3. **No press counting.** No double or triple presses anywhere. Each control is a single press or a single hold.
-4. **Accidental turns never act.** With the screen off, the wheel does nothing. On Home a single click springs back.
-5. **Hold OK always goes home**, from any screen, with Home's pointer on where you came from.
+4. **Accidental turns never act.** With the screen off, the wheel does nothing, except change the volume within 1.2 s of a side-button tap (`docs/now-playing.md` section 9). On Home a single click springs back.
+5. **Hold OK always goes home**, from any screen, with Home's pointer on where you came from. On Now Playing it also lets go of a grabbed control: changes already made stay, a change still waiting is dropped.
 
 ### 5.2 Controls
 
 | Control | Screen on | Screen off |
 |---|---|---|
 | Turn the wheel | Move one step per click (per screen below) | Nothing |
+| Turn the wheel within 1.2 s of a vol tap | Volume, one step per click (3 when fast) | Volume, the same |
 | OK, tap (released before 450 ms) | Act on what's under the pointer | Play / pause |
 | OK, hold (450 ms) | Go home | Nothing |
-| Vol + / vol −, tap (released before 400 ms) | Volume up / down | Volume up / down |
-| Vol + / vol −, hold (400 ms) on Now Playing | Fast forward / rewind, speeding up (section 7.3) | — |
-| Vol + / vol −, hold (400 ms) on other screens | Volume keeps changing every 120 ms | Next / previous track |
+| Vol + / vol −, press | Volume one step up / down at once (0–50) | The same |
+| Vol + / vol −, hold (700 ms) | Next song / back (previous song, or the start of this one after 3 s), on every screen including Radio. The volume goes back at 250 ms, when the hold pill shows. | The same |
 | Power, tap | Screen off | Screen on, straight to Home with the pointer on Playing |
 
-_Decide:_ holding a volume button does three jobs depending on context (seek, skip, volume). Default as above. The fallback, if it tests badly, is seek on Now Playing and volume everywhere else including screen off.
+Details, timings and the hold pill: `docs/now-playing.md` section 9. There's no volume ramp and no seeking by holding; Now Playing seeks with its Position control.
 
 ### 5.3 Wheel speed
 
@@ -202,7 +204,7 @@ Spines on the Shelf use each album's own colour (the main colour of its cover, c
 
 - One sans typeface for everything. _Decide:_ default Inter, which EchoPod already ships. The prototype's Type switcher compares Inter, Instrument Sans, IBM Plex Sans and Atkinson Hyperlegible on the real screen size; whichever is chosen must be under an open font licence.
 - Small labels (status bar, counts, hints) are set in capitals at 9–10 px with 0.5–1 px letter spacing. The prototype uses a monospace face for these. _Decide:_ bundle an open monospace face as a small glyph pack, or use the sans with tabular figures. Default: the sans, to save flash.
-- Sizes used: 30 (station name), 26 (home readout heading), 24 (selected home source), 17 (Now Playing title), 15 (list titles), 13–14 (rows), 11 (secondary), 9–10 (labels). Weights 400 and 500 (600 only for the alphabet scale letter).
+- Sizes used: 30 (station name), 26 (home readout heading), 24 (selected home source), 15 (Now Playing title), 15 (list titles), 13–14 (rows), 11 (secondary), 9–10 (labels). Weights 400 and 500 (600 only for the alphabet scale letter).
 - Text that doesn't fit ends in an ellipsis. Never scroll a title sideways to reveal it.
 
 ### 6.3 Shared elements
@@ -210,8 +212,8 @@ Spines on the Shelf use each album's own colour (the main colour of its cover, c
 - **Status bar** (top 26 px): label left in small capitals, battery right. Home shows the time instead of a label.
 - **Pointer**: an orange triangle (12 × 7 px) or a 2.5 px orange needle. Lists use a 7 px orange triangle at the left edge, centred on the selected row band.
 - **Toast**: a pill in `selBg` with `selInk` text, centred near the top, 1.1 s.
-- **Volume overlay**: a pill near the bottom, "VOL" and a bar showing 0–30, 1.2 s after the last change.
-- **Covers**: square everywhere, drawn from EchoPod's 112 px and 56 px covers at their own size where possible (Now Playing 112, Home readouts and the Radio card 46–56, the track list header 44). Round covers looked rough on the Neo's screen and were dropped.
+- **Volume overlay**: a pill near the bottom, "VOL" and a bar showing 0–50, 1.2 s after the last change. On Now Playing the volume shows on the arc instead.
+- **Covers**: square everywhere, drawn from EchoPod's 112 px and 56 px covers at their own size where possible (Now Playing 174 scaled from 112 with smooth scaling, `docs/now-playing.md` 2.1; Home readouts and the Radio card 46–56, the track list header 44). Round covers looked rough on the Neo's screen and were dropped.
 - **Progress bar**: a 2 px line, played part `ink`, the rest `faint`, with a 2 × 8 px `acc` playhead.
 
 ---
@@ -260,20 +262,7 @@ Home is the root. Every other screen is pushed from Home or from a screen above 
 
 ### 7.3 Now Playing
 
-- **Cover**: square, EchoPod's 112 px cover at 1:1, centred at (120, 128). Scaling it up looked soft or blocky.
-- **Progress bar**: full width (x 12–228) at y 290, just above the bottom row, as in 6.3. It replaces the loudness ring, which was dropped along with the listening capture behind it.
-- **Text**: title at 16 px, "artist · album" at 12 px. Bottom row: elapsed, format (or PAUSED in `acc`), remaining.
-- **Status label**: "station · LIVE" with a small orange dot, "station · TIME-SHIFTED", "ALBUM · title", "PLAYLIST · name", or FAST FORWARD / REWIND while seeking.
-- **Turning previews; it never seeks.**
-  - The previous and next covers always peek in at the screen edges (60% size), so you can see which way each direction goes.
-  - Each click slides the covers sideways (130 px per step) to show the next or previous song in the queue, with "UP NEXT · n" or "PREVIOUS · n", the title, "artist · album · length" and OK PLAYS IT · WAIT TO GO BACK. The current song keeps playing.
-  - On a station you can only look ahead, up to 5 songs.
-  - A 2 px `acc` line under the hint shrinks from 120 px to nothing as the preview runs out. After 4 s with no click, it slides back to the current song. Each click starts the 4 s again.
-  - At the last song you can preview (or before the first), a click nudges the covers a sixth of a step and they spring back; an open preview keeps its full 4 s.
-  - OK plays the previewed song from its start. On a station, that takes the station off its live schedule (TIME-SHIFTED).
-- **OK** (no preview showing): play / pause, at once. Pausing a station takes it off the live schedule.
-- **Seeking**: hold vol + or vol −. Speed 8 s per second for the first 1.5 s held, then 20, then 40. A time bubble shows over the cover ("» 4:12"), the bar follows, and the hint reads SPEEDS UP THE LONGER YOU HOLD. Seeking a station takes it off the live schedule. A tap still changes the volume.
-- Use EchoPod's play queue and Up Next for what plays next. A track list or playlist plays in its own order. A station plays its schedule (section 8.4).
+Specified in `docs/now-playing.md`: a plain resting screen with a 174 px square cover, and a function dial that rises from the bottom when you turn the wheel (Play/Pause, Position, Queue, Shuffle/Repeat, Favourite). It replaces the earlier cover preview and seeking by holding vol ±.
 
 ### 7.4 Shelf
 
@@ -332,7 +321,7 @@ All four screens are fixed pointer lists whose first row is "‹ Back", with the
 - **Dim first**: 5 s before the screen timeout (half the timeout if that is shorter) the backlight drops to the lowest brightness. Any key brings it straight back and still does its job.
 - **Auto off** (Off, 1, 5 or 10 min; default 5): turns the player off after that long with nothing playing and no key pressed. Never while playing or on USB power. A finished sleep timer pauses, so Auto off then turns the player off.
 - While the screen is off, screens don't animate and the board sleeps between key and audio checks.
-- While off: the wheel does nothing, OK plays and pauses, tapping vol ± changes volume, holding vol ± skips tracks.
+- While off: OK plays and pauses, tapping vol ± changes volume, holding vol ± skips tracks, and the wheel does nothing except change the volume within 1.2 s of a vol tap.
 - **Never turn the player off while music is playing** (EchoPod's Auto off already behaves this way; keep it).
 - Waking always shows Home with the pointer on Playing. There is no unlock gesture.
 
@@ -350,7 +339,7 @@ Each appears only if it has at least `MIN_STATION_SECONDS` of music. Band order,
 
 1. **Everything**: the whole library.
 2. **Each playlist**, in name order.
-3. **Favorites**: tracks of favorite albums (EchoPod's favorites).
+3. **Favorites**: every favourite song (hook E11) plus every song on a favourite album (EchoPod's favorites), each once.
 4. **Genres**: the largest few genres from the tags, up to `MAX_GENRE_STATIONS` (default 3).
 5. **Decades**: one per decade from the year tags, up to `MAX_DECADE_STATIONS` (default 3, the largest).
 6. **Forgotten**: albums last played more than 180 days ago (needs listening history).
@@ -375,7 +364,7 @@ The schedule must give, for any wall-clock time, which track is playing and how 
 - **Permutation**: a keyed bijection over `[0, M)` (for example a 4-round Feistel network on the next power of two, with cycle-walking). It must not materialise the list.
 - **Now**: walk the permutation from index 0, adding each track's duration (from the library) until the running total passes the seconds since midnight. The track found and the remainder are what's playing. This walks at most one day of tracks, a few hundred reads through the library's block cache. It happens behind the static (8.5), so a delay of up to about 300 ms is fine. Cache the last position per station so the next lookup continues from it.
 - **No artist twice in a row**: while walking, if the next track has the same artist as the previous, swap it with the one after. Do this in the walk itself, so it's deterministic.
-- **Live vs time-shifted**: a station is live while it follows the schedule. Pausing, seeking or playing a previewed track makes it time-shifted: it then plays on in schedule order from where it is, until you tune in again.
+- **Live vs time-shifted**: a station is live while it follows the schedule. Pausing, seeking, skipping, or playing a song from Now Playing's Queue makes it time-shifted: it then plays on in schedule order from where it is, until you tune in again.
 - **Without a working clock**: use EchoPod's clock store (chip or the time from echo-sync). If neither has ever set the time, use a monotonic clock saved across power-offs; the schedule still moves forward while the player is on.
 
 ### 8.5 Static and tuning sound
@@ -426,7 +415,7 @@ Every one of these is a requirement.
 | Titles shown after artist and album | Song title first in every list. |
 | No fast scroll or alphabet jump in long lists | Fast-spin speed-up and the letter tab (7.4). |
 | Press counting for skip and previous; turn-to-unlock | No press counting, no unlock gesture (5.1, 7.9). |
-| No previous-track button | Turn left on Now Playing and press OK (7.3); hold vol − with the screen off. |
+| No previous-track button | Hold vol − on any screen, screen on or off (5.2). |
 | Shuffle is hidden; no shuffle by genre | Everything and genre stations on Radio (8.2). |
 | Lock screen doesn't show the song | Waking shows Home on Playing with the song. |
 | Turns off while playing | Never auto-off during playback. |
@@ -441,7 +430,7 @@ Not fixable in firmware: Bluetooth codecs, no balanced output, no directional cl
 
 ## 11. Settings and saved state
 
-- Settings the engine already owns stay in the engine's files: volume, equalizer, Bluetooth devices, clock, screen timeout, brightness.
+- Settings the engine already owns stay in the engine's files: volume, equalizer, shuffle and repeat, Bluetooth devices, clock, screen timeout, brightness. Song favourites go in `/.echo/song_favorites.bin` (E11).
 - Dial's own settings go in `/.dial/settings.bin`, versioned like the engine's save files: palette (Auto / Paper / Ink), wheel clicks, Reduce motion, typeface if more than one ships, Home source order and hidden sources (phase 2).
 - Dial's other files: `/.dial/radio/stations.bin`, `/.dial/radio/<id>.bin`.
 - Remember across power-off: the Home source, where the Shelf was, the tuned station and needle position, what was playing and where (EchoPod's resume), and the Radio live / time-shifted state.
@@ -480,7 +469,7 @@ Each milestone works in the simulator first (`neo-sim`, 240 × 320 upright, the 
 - Done when: every row of the controls table (5.2) does what it says, in the simulator and on the device.
 
 **M2: Now Playing, Shelf, track lists, Library** (echopod: E6; Dial: the rest)
-- Now Playing with cover, progress bar, preview, seeking.
+- Now Playing with the function dial (`docs/now-playing.md`), and the side buttons' tap, tap-then-turn and hold on every screen. Needs E11 for song favourites.
 - Shelf with fixed pointer, album colours from the rescan, alphabet scale.
 - Album track lists, the Library (7.6).
 - Done when: a 500-album library scrolls at one album per click at full speed, the alphabet scale appears on fast spins, and every list puts the title first in tag order.
@@ -510,7 +499,7 @@ Each milestone works in the simulator first (`neo-sim`, 240 × 320 upright, the 
 ## 14. Testing
 
 - **echopod:** every hook comes with unit tests in the engine's style (`ctest --preset dev`), and the Echo Mini build and tests must stay green.
-- **Dial:** unit tests for `radio` and `rings`, and for the input timing (tap vs hold, fast detection, Home's two-click rule and spring-back). CI against the pinned engine on every push, and the scheduled build against echopod's `main` (3.2).
+- **Dial:** unit tests for `radio`, for Now Playing's input logic (`docs/now-playing.md` section 13), and for the input timing (tap vs hold, fast detection, Home's two-click rule and spring-back). CI against the pinned engine on every push, and the scheduled build against echopod's `main` (3.2).
 - Simulator: every screen in the prototype reachable, with the same behaviour. Compare by eye against `dial-prototype.html` side by side.
 - Device: the M0 measurements, then each milestone's "done when" on a real Neo.
 
@@ -521,14 +510,13 @@ Each milestone works in the simulator first (`neo-sim`, 240 × 320 upright, the 
 1. Wheel clicks per turn and transitions per click (M0). Home's two clicks per source and Radio's 9 clicks between stations may need tuning after.
 2. Clock chip on the Neo (M0). Late night depends on it.
 3. Typeface, and whether to ship a monospace face for labels (6.2).
-4. Holding vol ± doing three jobs (5.2).
-5. Whether echo-sync may precompute rings (9.2).
-6. Mixing station audio under static at high sample rates (8.5).
-7. AIFF support.
-8. Name. "Dial" is a working name, and the repo name follows it.
-9. Whether EchoPod's own interface ships as a Neo release once E1 lands, or the Neo board exists in echopod only for Dial.
-10. Whether NeoPod's author wants to join the echopod Neo work, and what happens to NeoPod.
-11. A neutral name for the engine, only if a third device ever shares it.
+4. Mixing station audio under static at high sample rates (8.5).
+5. AIFF support.
+6. Name. "Dial" is a working name, and the repo name follows it.
+7. Whether EchoPod's own interface ships as a Neo release once E1 lands, or the Neo board exists in echopod only for Dial.
+8. Whether NeoPod's author wants to join the echopod Neo work, and what happens to NeoPod.
+9. A neutral name for the engine, only if a third device ever shares it.
+10. Now Playing's own open questions: `docs/now-playing.md` section 14.
 
 ---
 
@@ -537,16 +525,12 @@ Each milestone works in the simulator first (`neo-sim`, 240 × 320 upright, the 
 | Constant | Value |
 |---|---|
 | OK hold → home | 450 ms |
-| Vol hold → seek / skip / ramp | 400 ms |
-| Volume ramp interval | 120 ms |
-| Seek speeds | 8 s/s (0–1.5 s held), 20 s/s (1.5–3 s), 40 s/s after |
+| Vol hold → skip | 700 ms (pill and volume back at 250 ms) |
 | Fast spin | ≥ 5 clicks within 350 ms |
 | Alphabet scale stays | 700 ms after the last fast click |
 | Home: clicks per source | 2 |
 | Home: nudge springs back after | 400 ms |
 | Home: readout settles after / fades in over | 220 ms / 180 ms |
-| Preview returns after | 4000 ms |
-| Preview look-ahead on a station | 5 songs |
 | Screen slide | 240 ms, cubic ease-out |
 | Easing | `1 − e^(−16·dt)` per frame |
 | Radio: clicks between stations | 9 |
@@ -554,7 +538,8 @@ Each milestone works in the simulator first (`neo-sim`, 240 × 320 upright, the 
 | Radio: static gain / station gain | `(1 − c) · 0.3` / `c^1.5 · 0.9` |
 | Radio: tune-in rest | 250 ms (not in the prototype) |
 | Minimum music per station | 3600 s (prototype: 1500 s) |
-| Volume steps | 0–30 |
+| Volume steps | 0–50 |
+| Now Playing constants | `docs/now-playing.md` section 12 |
 | Sleep timer | Off, 15, 30, 60 min |
 
 ## Appendix B: strings
@@ -562,7 +547,7 @@ Each milestone works in the simulator first (`neo-sim`, 240 × 320 upright, the 
 Status labels and hints are in capitals; everything else in sentence case. Use these strings as they are:
 
 - RADIO · ON AIR, RADIO · TUNING, Between stations, Static, Nearest is {station}, OK tunes in · hold OK for home, OK snaps to the nearest station
-- NOW PLAYING, PAUSED, {STATION} · LIVE, {STATION} · TIME-SHIFTED, ALBUM · {TITLE}, PLAYLIST · {NAME}, UP NEXT · {n}, PREVIOUS · {n}, OK PLAYS IT · WAIT TO GO BACK, BACK TO NOW PLAYING, FAST FORWARD, REWIND, SPEEDS UP THE LONGER YOU HOLD, FIRST LISTEN · DRAWING AS IT PLAYS
+- NOW PLAYING, PAUSED, {STATION} · LIVE, {STATION} · TIME-SHIFTED, ALBUM · {TITLE}, PLAYLIST · {NAME}. Now Playing's own strings and the hold pill: `docs/now-playing.md` section 11.
 - SHELF · A–Z · {n} ALBUMS, PLAYED {n}× · LAST {MONTH}, NEVER PLAYED
 - {n} TRACKS · {m} MIN · {FORMAT}, Playlist · in your order, OK plays from here · hold OK for home
 - PLAYLISTS · {n}, FROM .M3U FILES ON THE CARD, EACH ONE IS ALSO A RADIO STATION

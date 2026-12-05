@@ -82,34 +82,49 @@ static void ok_held_450_ms_goes_home_without_a_tap(void)
     CHECK_EQUAL(NO_ACTION, next(&input).kind);
 }
 
-static void a_volume_tap_changes_the_volume_once(void)
+static void a_side_press_changes_the_volume_at_once(void)
 {
     Input input = fresh();
-    press(&input, KEY_VOLUME_UP, 0);
-    input_update(&input, 399);
-    release(&input, KEY_VOLUME_UP, 399);
+    press(&input, KEY_VOLUME_UP, 10);
     InputAction action = next(&input);
     CHECK_EQUAL(INPUT_VOLUME, action.kind);
     CHECK_EQUAL(1, action.direction);
+    CHECK_EQUAL(10, action.time_ms);
+    input_update(&input, 200);
+    release(&input, KEY_VOLUME_UP, 200);
     CHECK_EQUAL(NO_ACTION, next(&input).kind);
 }
 
-static void a_volume_hold_starts_repeats_every_120_ms_and_ends_on_release(void)
+static void a_hold_shows_at_250_ms_and_skips_once_at_700_ms(void)
 {
     Input input = fresh();
     press(&input, KEY_VOLUME_DOWN, 0);
-    input_update(&input, 400);
-    input_update(&input, 520);
-    input_update(&input, 640);
-    release(&input, KEY_VOLUME_DOWN, 700);
-    InputAction hold = next(&input);
-    CHECK_EQUAL(INPUT_VOLUME_HOLD, hold.kind);
-    CHECK_EQUAL(-1, hold.direction);
-    CHECK_EQUAL(INPUT_VOLUME_REPEAT, next(&input).kind);
-    CHECK_EQUAL(INPUT_VOLUME_REPEAT, next(&input).kind);
-    InputAction end = next(&input);
-    CHECK_EQUAL(INPUT_VOLUME_RELEASE, end.kind);
-    CHECK_EQUAL(-1, end.direction);
+    CHECK_EQUAL(INPUT_VOLUME, next(&input).kind);
+    input_update(&input, 249);
+    CHECK_EQUAL(NO_ACTION, next(&input).kind);
+    input_update(&input, 250);
+    InputAction shown = next(&input);
+    CHECK_EQUAL(INPUT_SKIP_SHOW, shown.kind);
+    CHECK_EQUAL(-1, shown.direction);
+    input_update(&input, 700);
+    CHECK_EQUAL(INPUT_SKIP, next(&input).kind);
+    input_update(&input, 1500);
+    CHECK_EQUAL(NO_ACTION, next(&input).kind);
+    release(&input, KEY_VOLUME_DOWN, 1600);
+    CHECK_EQUAL(INPUT_VOLUME_RELEASE, next(&input).kind);
+}
+
+static void letting_go_before_700_ms_never_skips(void)
+{
+    Input input = fresh();
+    press(&input, KEY_VOLUME_UP, 0);
+    input_update(&input, 300);
+    release(&input, KEY_VOLUME_UP, 500);
+    input_update(&input, 900);
+    CHECK_EQUAL(INPUT_VOLUME, next(&input).kind);
+    CHECK_EQUAL(INPUT_SKIP_SHOW, next(&input).kind);
+    CHECK_EQUAL(INPUT_VOLUME_RELEASE, next(&input).kind);
+    CHECK_EQUAL(NO_ACTION, next(&input).kind);
 }
 
 static void power_tap_and_hold_are_told_apart(void)
@@ -126,7 +141,7 @@ int main(void)
 {
     CHECK_RUN(a_wheel_click_turns_one_step_its_way, the_fifth_click_within_350_ms_is_fast,
               ok_released_before_450_ms_is_a_tap, ok_held_450_ms_goes_home_without_a_tap,
-              a_volume_tap_changes_the_volume_once,
-              a_volume_hold_starts_repeats_every_120_ms_and_ends_on_release,
+              a_side_press_changes_the_volume_at_once,
+              a_hold_shows_at_250_ms_and_skips_once_at_700_ms, letting_go_before_700_ms_never_skips,
               power_tap_and_hold_are_told_apart);
 }

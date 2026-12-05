@@ -30,6 +30,9 @@ void history_facts_of(void *context, uint16_t index, const LibraryTrack *track, 
     if (history->favorites != NULL) {
         facts->favorite = favorites_store_contains_album(history->favorites, track->album);
     }
+    if (!facts->favorite && history->songs != NULL) {
+        facts->favorite = song_favorites_contains(history->songs, index);
+    }
     if (history->stats.plays == 0) {
         return;
     }
@@ -44,10 +47,13 @@ void history_facts_of(void *context, uint16_t index, const LibraryTrack *track, 
     facts->forgotten = history->album_forgotten;
 }
 
-StationFactsSource history_facts_open(HistoryFacts *facts, const Library *library, void *memory,
-                                      uint32_t bytes, uint8_t zone, uint32_t today)
+StationFactsSource history_facts_open(HistoryFacts *facts, HistoryFactsPlace place, void *memory,
+                                      uint32_t bytes)
 {
-    *facts = (HistoryFacts){.library = library, .today = today, .album = LIBRARY_NONE};
+    const Library *library = place.library;
+    uint32_t today = place.today;
+    *facts = (HistoryFacts){
+        .library = library, .songs = place.songs, .today = today, .album = LIBRARY_NONE};
     uint32_t store_bytes = ((uint32_t)sizeof(FavoritesStore) + ALIGN - 1) / ALIGN * ALIGN;
     if (memory == NULL || bytes <= store_bytes) {
         return (StationFactsSource){.facts = NULL};
@@ -55,9 +61,10 @@ StationFactsSource history_facts_open(HistoryFacts *facts, const Library *librar
     facts->favorites = memory;
     favorites_store_load(facts->favorites, library);
     (void)listen_stats_load(&facts->stats, (uint8_t *)memory + store_bytes, bytes - store_bytes,
-                            zone);
+                            place.zone);
     bool timed = today != 0 && listen_stats_days_covered(&facts->stats) >= HISTORY_LATE_NIGHT_DAYS;
-    StationExtras extras = {.favorites = facts->favorites->favorites.count > 0,
+    bool songs = place.songs != NULL && place.songs->favorites.count > 0;
+    StationExtras extras = {.favorites = facts->favorites->favorites.count > 0 || songs,
                             .history = facts->stats.plays > 0,
                             .late_night = timed};
     return (StationFactsSource){.extras = extras, .facts = history_facts_of, .context = facts};

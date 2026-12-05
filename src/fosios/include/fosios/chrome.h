@@ -15,6 +15,7 @@ void chrome_status(Canvas *canvas, const Palette *palette, const char *label, in
 void chrome_clock_status(Canvas *canvas, const Palette *palette, const char *clock,
                          int battery_percent);
 void chrome_toast(Canvas *canvas, const Palette *palette, const char *text);
+void chrome_hold(Canvas *canvas, const Palette *palette, const char *text, int done, int most);
 void chrome_volume(Canvas *canvas, const Palette *palette, int level, int most);
 void chrome_placeholder(Canvas *canvas, const Palette *palette, const char *label,
                         int battery_percent);

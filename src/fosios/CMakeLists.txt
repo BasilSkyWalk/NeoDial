@@ -19,6 +19,7 @@ add_library(fosios_app STATIC
     awake.c
     bt_menu.c
     catalog.c
+    dial.c
     chrome.c
     cover.c
     draw.c
@@ -36,6 +37,7 @@ add_library(fosios_app STATIC
     row_list.c
     setup.c
     shelf.c
+    song_favorites.c
     spoken_lists.c
     station_editor.c
     station_player.c
