@@ -154,7 +154,7 @@ static bool open_update(UpdateStorage *storage)
 {
     EmmcInfo info;
 #ifdef ECHO_BOARD_NEO
-    BlockDevice device = {emmc_volume_read, emmc_volume_write, NULL};
+    BlockDevice device = {.read = emmc_volume_read, .context = NULL, .write = emmc_volume_write};
 #else
     BlockDevice device = {emmc_volume_read, NULL, NULL};
 #endif
