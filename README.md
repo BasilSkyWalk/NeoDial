@@ -22,7 +22,7 @@ NeoDial is unofficial: it isn't made, endorsed or supported by Fosi Audio. Fosi 
 3. Connect the Neo over USB and copy the file to the top level of its internal storage (not the microSD card).
 4. Eject, unplug, and switch the Neo off and on. The stock firmware installs it and NeoDial starts.
 
-Updates work the same way from NeoDial. Everything else, including the controls, is in the [user guide](docs/user-guide.md).
+To update, copy the new file the same way while NeoDial runs, then eject and unplug: NeoDial installs it and switches off. Everything else, including the controls, is in the [user guide](docs/user-guide.md).
 
 ## Built on EchoPod
 
