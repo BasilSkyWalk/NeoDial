@@ -152,6 +152,8 @@ typedef struct NeoDialApp {
     uint8_t volume_before;
     SideHold hold;
     CoverArt shelf_art;
+    CoverArt shelf_halves[SHELF_COVERS];
+    int shelf_halves_first;
     CoverArt tracks_art;
     int full_album;
     CoverCache covers;
@@ -1065,6 +1067,19 @@ static void open_album(void)
     }
 }
 
+static void open_shelf_case(void)
+{
+    uint16_t album;
+    if (app.shelf.opening || !shelf_selected_album(&app.shelf, &album)) {
+        return;
+    }
+    if (app.reduce_motion) {
+        open_album();
+        return;
+    }
+    shelf_begin_open(&app.shelf, app.now_ms);
+}
+
 static void play_from_tracks(void)
 {
     PlayerListStart start = {.source = app.tracks.query,
@@ -1523,7 +1538,7 @@ static void press_ok(void)
         open_source(app.home.selected);
         return;
     case SCREEN_SHELF:
-        open_album();
+        open_shelf_case();
         return;
     case SCREEN_LIBRARY_EVEN:
     case SCREEN_LIBRARY_ODD:
@@ -1723,10 +1738,18 @@ static void draw_screen(Canvas *canvas, ScreenKind screen)
     case SCREEN_HOME:
         home_view_draw(canvas, &app.home, &app.view, app.now_ms);
         return;
-    case SCREEN_SHELF:
-        shelf_draw(canvas, &app.shelf,
-                   (ShelfLook){app.palette, app.shelf_art, app.view.battery_percent, app.now_ms});
+    case SCREEN_SHELF: {
+        ShelfLook look = {.palette = app.palette,
+                          .cover = app.shelf_art,
+                          .halves_first = app.shelf_halves_first,
+                          .battery_percent = app.view.battery_percent,
+                          .now_ms = app.now_ms};
+        for (int slot = 0; slot < SHELF_COVERS; slot++) {
+            look.halves[slot] = app.shelf_halves[slot];
+        }
+        shelf_draw(canvas, &app.shelf, look);
         return;
+    }
 
     case SCREEN_TRACKS:
         tracklist_draw(canvas, &app.tracks,
@@ -2158,13 +2181,33 @@ static void prepare_home(void)
     }
 }
 
+static void prepare_shelf(void)
+{
+    shelf_prepare(&app.shelf, library(), &app.colors);
+    int first = shelf_shown(&app.shelf) - SHELF_REACH;
+    app.shelf_halves_first = first;
+    for (int slot = 0; slot < SHELF_COVERS; slot++) {
+        uint16_t album;
+        int position = first + slot;
+        app.shelf_halves[slot] = (CoverArt){.present = false};
+        if (position >= 0 && shelf_album_at(&app.shelf, position, &album)) {
+            app.shelf_halves[slot] = half_art(position, album);
+        }
+    }
+    uint16_t album;
+    bool known = shelf_selected_album(&app.shelf, &album);
+    if (!shelf_settled(&app.shelf) && !(known && app.full_album == album)) {
+        app.shelf_art = (CoverArt){.present = false};
+        return;
+    }
+    app.shelf_art = full_art(known ? album : NO_ALBUM);
+}
+
 static void prepare_screen(ScreenKind screen)
 {
-    uint16_t album;
     switch (screen) {
     case SCREEN_SHELF:
-        shelf_prepare(&app.shelf, library(), &app.colors);
-        app.shelf_art = full_art(shelf_selected_album(&app.shelf, &album) ? album : NO_ALBUM);
+        prepare_shelf();
         return;
     case SCREEN_LIBRARY_EVEN:
     case SCREEN_LIBRARY_ODD: {
@@ -2227,6 +2270,12 @@ static void update_screens(uint32_t fraction)
 {
     home_update(&app.home, app.now_ms, fraction);
     shelf_update(&app.shelf, fraction);
+    if (shelf_opened(&app.shelf, app.now_ms)) {
+        shelf_end_open(&app.shelf);
+        if (top() == SCREEN_SHELF) {
+            open_album();
+        }
+    }
     pointer_list_update(&app.library_rows[0].list, fraction);
     pointer_list_update(&app.library_rows[1].list, fraction);
     pointer_list_update(&app.tracks.list, fraction);
