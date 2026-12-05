@@ -4,10 +4,10 @@ Replacement firmware for the [Fosi DAP Neo](https://fosiaudio.com), built around
 
 <table>
   <tr>
-    <td align="center"><img src="docs/images/home.gif" width="200" alt="Home: turning the dial of sources"><br>Home</td>
-    <td align="center"><img src="docs/images/shelf.gif" width="200" alt="Shelf: turning through a rack of CD cases and opening one"><br>Shelf</td>
-    <td align="center"><img src="docs/images/now-playing.gif" width="200" alt="Now Playing: the dial of controls rising"><br>Now Playing</td>
-    <td align="center"><img src="docs/images/radio.gif" width="200" alt="Radio: tuning between stations through static"><br>Radio</td>
+    <td align="center"><img src="docs/images/home.gif" width="180" alt="Home: turning the dial of sources"><br>Home</td>
+    <td align="center"><img src="docs/images/shelf.gif" width="180" alt="Shelf: turning through a rack of CD cases and opening one"><br>Shelf</td>
+    <td align="center"><img src="docs/images/now-playing.gif" width="180" alt="Now Playing: the dial of controls rising"><br>Now Playing</td>
+    <td align="center"><img src="docs/images/radio.gif" width="180" alt="Radio: tuning between stations through static"><br>Radio</td>
   </tr>
 </table>
 
