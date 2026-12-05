@@ -13,19 +13,16 @@ NeoDial is unofficial. It isn't made, endorsed or supported by Fosi Audio.
 ## Installing
 
 1. Download the latest `DP3_Vnnn.IMG` from the releases page.
-2. Connect the Neo to your computer with a data USB cable. Its internal storage shows up as a drive.
-3. Copy `DP3_Vnnn.IMG` to the top level of that drive, not the microSD card. On a Mac, also delete the `._DP3_Vnnn.IMG` file macOS leaves next to it, if you can see it.
-4. Eject the drive and unplug the cable.
-5. Switch the Neo off and on. The stock firmware finds the file, installs it, deletes it and starts NeoDial.
+2. Connect the Neo to your computer with a data USB cable, and copy the file to the top level of its internal storage, not the microSD card. On a Mac, also delete the `._DP3_Vnnn.IMG` file macOS leaves next to it, if you can see it.
+3. Eject, unplug, and switch the Neo off and on. The stock firmware installs the file, deletes it and starts NeoDial.
 
 On the first start, NeoDial scans the card, finds the album covers and builds the radio stations. That takes a while on a big library; later starts are quick.
 
 ## Updating
 
-1. While NeoDial runs, connect the Neo to your computer. The internal storage and the card show up as drives.
-2. Copy the new `DP3_Vnnn.IMG` to the top level of the internal storage.
-3. Eject both drives and unplug. NeoDial checks the image and installs it with a percentage, then says to unplug and restart.
-4. Hold Power for 2 seconds to switch off, then switch on again.
+1. While NeoDial runs, connect the Neo to your computer and copy the new `DP3_Vnnn.IMG` to the top level of the internal storage.
+2. Eject both drives and unplug. NeoDial installs the update with a percentage, then switches off.
+3. Switch it on.
 
 NeoDial installs the highest-numbered `DP3_Vnnn.IMG` it finds. Once it's installed, NeoDial deletes that file and any older `DP3_V` images, so a leftover can't put an older version back. It never installs a stock Fosi image. If an install fails or the file isn't a NeoDial image, it says so and leaves the file where it is.
 

@@ -22,7 +22,7 @@ NeoDial is unofficial: it isn't made, endorsed or supported by Fosi Audio. Fosi 
 3. Connect the Neo over USB and copy the file to the top level of its internal storage (not the microSD card).
 4. Eject, unplug, and switch the Neo off and on. The stock firmware installs it and NeoDial starts.
 
-Updates work the same way from NeoDial. Everything else, including the controls, is in the [user guide](docs/user-guide.md).
+To update, copy the new file the same way while NeoDial runs, then eject and unplug: NeoDial installs it and switches off. Everything else, including the controls, is in the [user guide](docs/user-guide.md).
 
 ## Built on EchoPod
 
@@ -58,7 +58,7 @@ cmake --preset neo
 cmake --build --preset neo
 ```
 
-This writes `build/neo/DP3_V200.IMG` and `neo_slot.bin` (the same firmware as a slot image for recovery mode). Pass `-DECHO_NEO_IMAGE_NUMBER=2nn` to number the image above the one installed, or the updater skips it. `build/neo/sd-card/.echo/neo_image.bin` is only needed if the Neo can't read its internal flash. See `engine/docs/neo-hardware.md`.
+This writes `build/neo/DP3_V300.IMG` and `neo_slot.bin` (the same firmware as a slot image for recovery mode). The version (`ECHO_FIRMWARE_VERSION`, shown in Settings → About) and the image number (`ECHO_NEO_IMAGE_NUMBER`) are set in `CMakeLists.txt`: 1.0.0 is `DP3_V300.IMG`, and each release goes one number higher. Image numbers must stay above the stock firmware's 137. `build/neo/sd-card/.echo/neo_image.bin` is only needed if the Neo can't read its internal flash. See `engine/docs/neo-hardware.md`.
 
 Code rules, the engine-first rule and commit style are in `docs/CONTRIBUTING.md`.
 

@@ -10,7 +10,10 @@
 #include "device/fat.h"
 #include "device/updater.h"
 #include "emmc.h"
+#include "hal/clock.h"
+#include "hal/power.h"
 #include "storage_reset.h"
+#include "usb.h"
 
 enum {
     MESSAGE_CAPACITY = 128,
@@ -23,7 +26,8 @@ enum {
     TENS_AT = 7,
     UNITS_AT = 8,
     SECTORS_PER_MIB = 2048,
-    TEST_SLOT_MIB = 30
+    TEST_SLOT_MIB = 30,
+    SWITCH_OFF_NOTICE_MS = 2000
 };
 
 static const char UPDATE_TEMPLATE[] = "/HIFIEC00.IMG";
@@ -118,6 +122,23 @@ static void remove_installed_images(void)
         (void)fat_delete(&volume, update_path);
     }
 }
+
+static void switch_off_after_install(void)
+{
+    const char *title = i18n_text(STR_UPDATE_INSTALLED);
+    if (usb_vbus_present()) {
+        app_show_notice(title, "Unplug the cable to finish.");
+        while (usb_vbus_present()) {
+            board_display_service();
+        }
+    }
+    app_show_notice(title, "Switching off. Switch it on to start the new version.");
+    uint32_t start = hal_clock_milliseconds();
+    while (hal_clock_milliseconds() - start < SWITCH_OFF_NOTICE_MS) {
+        board_display_service();
+    }
+    hal_power_off();
+}
 #endif
 
 static bool open_highest_numbered(bool small_model)
@@ -204,6 +225,11 @@ static void install(const UpdateFile *update, const UpdateStorage *storage, bool
     }
 #endif
     remember(outcome(installed ? HAL_UPDATE_INSTALLED : HAL_UPDATE_FAILED, (uint8_t)last_percent));
+#ifdef ECHO_BOARD_NEO
+    if (installed) {
+        switch_off_after_install();
+    }
+#endif
     if (installed) {
         app_show_notice(i18n_text(stock ? STR_UPDATE_FIIO_INSTALLED : STR_UPDATE_INSTALLED),
                         i18n_text(STR_UPDATE_UNPLUG_AND_RESTART));

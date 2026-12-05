@@ -46,6 +46,7 @@ add_library(neodial_app STATIC
     window.c
 )
 target_include_directories(neodial_app PUBLIC include)
+target_compile_definitions(neodial_app PUBLIC NEODIAL_VERSION="${ECHO_FIRMWARE_VERSION}")
 if(CMAKE_CROSSCOMPILING)
     target_compile_definitions(neodial_app PRIVATE ECHO_RESIDENT_TABLES ECHO_STARTUP_SECTIONS)
 endif()

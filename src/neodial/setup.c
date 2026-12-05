@@ -142,6 +142,8 @@ static void value_text(const Setup *setup, int index, StringBuilder *builder)
         return;
     case SETUP_ABOUT:
         string_builder_append(builder, CHROME_PRODUCT_NAME);
+        string_builder_append_char(builder, ' ');
+        string_builder_append(builder, NEODIAL_VERSION);
         return;
     case SETUP_ROW_COUNT:
         return;
