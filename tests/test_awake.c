@@ -1,5 +1,5 @@
 #include "check.h"
-#include "fosios/awake.h"
+#include "neodial/awake.h"
 
 static const AwakeTimes THIRTY_SECONDS_FIVE_MINUTES = {.screen_ms = 30000, .power_ms = 300000};
 

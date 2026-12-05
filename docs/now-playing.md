@@ -1,4 +1,4 @@
-# Dial: Now Playing function dial
+# NeoDial: Now Playing function dial
 
 The spec for the Now Playing screen and the side buttons. It sits next to `SPEC.md`, and `prototype-now-playing.html` has this screen built: open it, press **Playing**, and turn the wheel.
 
@@ -75,7 +75,7 @@ No arc and no hint. Sizes are pixels on the 240 × 320 screen.
 
 ### 2.2 Type (Agreed: round to existing fonts)
 
-Dial ships regular 11 and 12 and medium 15 and 24. Every size in this file uses the nearest of those, plus **one new small-capitals font** (about 10 px, medium) for the arc's name line, hint line and scale numbers. No other fonts are added.
+NeoDial ships regular 11 and 12 and medium 15 and 24. Every size in this file uses the nearest of those, plus **one new small-capitals font** (about 10 px, medium) for the arc's name line, hint line and scale numbers. No other fonts are added.
 
 The first device build (V221) uses regular 11 for those lines: the Now Playing faces window is full and the code window has about 4 KB left. The name line is 222 px wide so a mode name like SHUFFLE ALBUMS isn't cut.
 
@@ -308,9 +308,9 @@ Never block input on an animation.
 - **Queue order** reads the engine's Up Next (filled by `player_play_next` elsewhere) before the play queue. Playing a song from Queue uses `player_jump_to_queue` or `player_jump_to_up_next`.
 - **Queue order** comes from the engine's play queue and Up Next, so it matches what will play, shuffle included. A station's look-ahead comes from its schedule (hook E8).
 - **Shuffle/Repeat** use the engine's shuffle and repeat settings (`player_set_shuffle`, `player_set_repeat`), which the engine already saves. Nothing goes in `/.dial/settings.bin` for them.
-- **Song favourites (Agreed): kept by Dial, no engine change (E11).**
+- **Song favourites (Agreed): kept by NeoDial, no engine change (E11).**
   - The song key is the engine's existing `listen_stats_track_key`, a hash of artist, album and title that the listening history already uses, so it survives rescans.
-  - Dial keeps the store (`src/fosios/song_favorites.c`) with the engine's generic favourites list (`library/favorites`, 256 songs), saved as `/.echo/song_favorites.bin` beside `favorites.bin`. The engine and the Echo Mini build are unchanged.
+  - NeoDial keeps the store (`src/neodial/song_favorites.c`) with the engine's generic favourites list (`library/favorites`, 256 songs), saved as `/.echo/song_favorites.bin` beside `favorites.bin`. The engine and the Echo Mini build are unchanged.
   - Album favourites stay as they are, for browsing.
 - **Favorites station (Agreed):** plays every favourite song plus every song on a favourite album, each once (SPEC 8.2). Stations are built at start-up and after a rescan, so a song favourited now joins the station at the next rescan.
 - **Playing a song from Queue on a station** moves the station's schedule to it, as a time-shift does.

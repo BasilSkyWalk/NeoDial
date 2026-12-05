@@ -1,6 +1,6 @@
 #include "check.h"
-#include "fosios/dial.h"
-#include "fosios/motion.h"
+#include "neodial/dial.h"
+#include "neodial/motion.h"
 
 static DialContext song(uint32_t now_ms)
 {

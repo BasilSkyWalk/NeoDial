@@ -1,5 +1,5 @@
 #include "check.h"
-#include "fosios/motion.h"
+#include "neodial/motion.h"
 
 static void a_16_ms_frame_moves_about_a_fifth_of_the_way(void)
 {

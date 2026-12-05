@@ -1,6 +1,6 @@
 #include "check.h"
-#include "fosios/motion.h"
-#include "fosios/tuner.h"
+#include "neodial/motion.h"
+#include "neodial/tuner.h"
 #include "radio/band.h"
 
 enum {

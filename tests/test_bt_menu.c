@@ -1,7 +1,7 @@
 #include <string.h>
 
 #include "check.h"
-#include "fosios/bt_menu.h"
+#include "neodial/bt_menu.h"
 
 HalBluetoothStatus *stub_bluetooth(void);
 

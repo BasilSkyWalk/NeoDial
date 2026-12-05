@@ -1,5 +1,5 @@
 #include "check.h"
-#include "fosios/input.h"
+#include "neodial/input.h"
 
 enum {
     NO_ACTION = 99

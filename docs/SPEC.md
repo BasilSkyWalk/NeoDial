@@ -1,10 +1,10 @@
-# Dial: firmware spec for the Fosi DAP Neo
+# NeoDial: firmware spec for the Fosi DAP Neo
 
-Working name: **Dial**. A replacement firmware for the Fosi Audio DAP Neo, built on the EchoPod engine, with an interface designed around the Neo's turning wheel.
+Name: **NeoDial** (until 2026-12-05 the working names were Dial and FosiOS). A replacement firmware for the Fosi Audio DAP Neo, built on the EchoPod engine, with an interface designed around the Neo's turning wheel.
 
-Hand this file and `dial-prototype.html` to the implementing session together. Put them in the Dial repo as `docs/SPEC.md` and `docs/prototype.html`.
+Hand this file and `dial-prototype.html` to the implementing session together. Put them in the NeoDial repo as `docs/SPEC.md` and `docs/prototype.html`.
 
-Dial lives in **its own repo** and uses **echopod as its engine**. Since 2026-12-03 the engine is a private copy in `engine/` (a git subtree of the `engine-line` branch), so FosiOS's hooks stay out of the public echopod repo until launch; general fixes still go into echopod first (`docs/CONTRIBUTING.md`). Section 3 says what goes where; read "submodule" there as this private copy.
+NeoDial lives in **its own repo** and uses **echopod as its engine**. Since 2026-12-03 the engine is a private copy in `engine/` (a git subtree of the `engine-line` branch), so NeoDial's hooks stay out of the public echopod repo until launch; general fixes still go into echopod first (`docs/CONTRIBUTING.md`). Section 3 says what goes where; read "submodule" there as this private copy.
 
 ---
 
@@ -21,7 +21,7 @@ Dial lives in **its own repo** and uses **echopod as its engine**. Since 2026-12
 
 ## 1. Summary
 
-The Neo's wheel physically turns, with clicks you can feel. Dial treats it as a dial rather than as an iPod click wheel. Every screen follows one rule: **a fixed orange pointer stays put, and the content moves one step per click under it.** Turning only ever looks; pressing OK is what acts.
+The Neo's wheel physically turns, with clicks you can feel. NeoDial treats it as a dial rather than as an iPod click wheel. Every screen follows one rule: **a fixed orange pointer stays put, and the content moves one step per click under it.** Turning only ever looks; pressing OK is what acts.
 
 What makes it different from other firmware:
 
@@ -47,7 +47,7 @@ What makes it different from other firmware:
 - Making playlists on the player. Playlists come from `.m3u`/`.m3u8` files on the card.
 - The text file for station rules (section 8.7). Phase 2.
 - Full screens for Books and Podcasts. Home shows their readouts; opening them shows a toast until they're built.
-- Theme files and a theme editor. EchoPod's theme system describes EchoPod's screens and stays with EchoPod. Dial's look is a fixed design with two palettes (section 6.1).
+- Theme files and a theme editor. EchoPod's theme system describes EchoPod's screens and stays with EchoPod. NeoDial's look is a fixed design with two palettes (section 6.1).
 
 ---
 
@@ -57,8 +57,8 @@ What makes it different from other firmware:
 
 | Repo | Owns | Doesn't own |
 |---|---|---|
-| `BasilSkyWalk/echopod` | The engine and the hardware: library and rescan, codecs, gapless playback on core 1, play queue and Up Next, resume, equalizer, Bluetooth, listening history, clock store, strip renderer, screen stack, key gestures, simulators, image packaging and flashing tools, **and Neo board support**. Also EchoPod the product (its screens, themes, theme editor). | Anything Dial-specific. |
-| `BasilSkyWalk/dial` (new) | Dial the product: its screens, input model, Radio, palettes and drawing, its settings and save files, docs, issues, releases, website. | A copy of the engine. echopod is a git submodule at `engine/`, pinned to a commit. |
+| `BasilSkyWalk/echopod` | The engine and the hardware: library and rescan, codecs, gapless playback on core 1, play queue and Up Next, resume, equalizer, Bluetooth, listening history, clock store, strip renderer, screen stack, key gestures, simulators, image packaging and flashing tools, **and Neo board support**. Also EchoPod the product (its screens, themes, theme editor). | Anything NeoDial-specific. |
+| `BasilSkyWalk/NeoDial` | NeoDial the product: its screens, input model, Radio, palettes and drawing, its settings and save files, docs, issues, releases, website. | A copy of the engine. echopod is a git submodule at `engine/`, pinned to a commit. |
 
 Reference only, not dependencies:
 
@@ -67,15 +67,15 @@ Reference only, not dependencies:
 
 ### 3.2 Rules between the repos
 
-1. **Dial never patches the engine in its own tree.** If Dial needs something from the engine, it's added to echopod as a general hook (3.3), merged there, and Dial moves its pinned commit forward.
-2. **Hooks are general, not Dial-shaped.** Name and design them so any interface could use them ("mix an extra source into the output", not "play radio static").
-3. **echopod must keep building and passing its tests for the Echo Mini** after every hook. The Echo Mini build never links anything Dial needs that EchoPod doesn't.
-4. **Dial's CI** builds and tests against the pinned commit on every push, and a scheduled job builds against echopod's latest `main` and opens a pull request to move the pin forward when it passes.
+1. **NeoDial never patches the engine in its own tree.** If NeoDial needs something from the engine, it's added to echopod as a general hook (3.3), merged there, and NeoDial moves its pinned commit forward.
+2. **Hooks are general, not NeoDial-shaped.** Name and design them so any interface could use them ("mix an extra source into the output", not "play radio static").
+3. **echopod must keep building and passing its tests for the Echo Mini** after every hook. The Echo Mini build never links anything NeoDial needs that EchoPod doesn't.
+4. **NeoDial's CI** builds and tests against the pinned commit on every push, and a scheduled job builds against echopod's latest `main` and opens a pull request to move the pin forward when it passes.
 5. Both repos are GPL-3.0-or-later. Credit NeoPod in echopod's `CREDITS.md` for the Neo board work, and contact its author before the merge.
 
 ### 3.3 What echopod needs (engine hooks)
 
-Each hook lands in echopod, with tests, before the Dial milestone that needs it.
+Each hook lands in echopod, with tests, before the NeoDial milestone that needs it.
 
 | # | Hook | What it is | Needed by |
 |---|---|---|---|
@@ -84,16 +84,16 @@ Each hook lands in echopod, with tests, before the Dial milestone that needs it.
 | E3 | **Engine-only build** | A CMake option that builds the engine modules without EchoPod's app and screens, and exposes the module targets so another project can add its own interface and link the platform. | M1 |
 | E4 | **Split `src/app`** | Platforms call 22 functions in `app/app.h` (`app_start`, `app_step`, `app_wake`, `app_release_audio`, `app_history_to_export`, the choice and DAC key calls, rescans). Move the non-interface parts of `src/app` (the player controller, the settings, library, favorites, equalizer and Bluetooth stores, listening history, scrobbler log, clock store, rescan, cover cache, card files) into a shared module, so an interface only supplies screens and implements `app/app.h`. EchoPod's screens stay in `src/app`. | M1 |
 | E5 | **Wheel gestures** | `core/key_tracker` reports wheel steps with timestamps (for speed detection), and tap vs hold on OK and the volume keys with per-screen hold times. | M1 |
-| E6 | **Library queries** | Read access Dial needs that isn't public yet: per-track duration, artist, genre, year and album; album favorites; the album's main cover colour, computed during the rescan and stored in the library; and a library generation number that changes on every rebuild. | M2 |
+| E6 | **Library queries** | Read access NeoDial needs that isn't public yet: per-track duration, artist, genre, year and album; album favorites; the album's main cover colour, computed during the rescan and stored in the library; and a library generation number that changes on every rebuild. | M2 |
 | E7 | **Listening history queries** | For a track or album: play count, last played time, and plays by hour of day. | M3 |
 | E8 | **Queue provider** | Let the interface supply "what plays next" as a callback (a station's schedule), as well as a fixed list, while keeping gapless look-ahead. Start a track at an offset. | M3 |
 | E9 | **Output mixer source** | Mix an extra source (noise, a tick) into the output on core 0 at a gain that can change smoothly, on wired and Bluetooth output, and play it alone when no track is playing. | M3 |
 | E10 | **Audio tap** | A callback with each block of output samples and the track position it belongs to, for loudness capture, called only while playing at normal speed. Not needed since the loudness ring was dropped (section 9). | M4 |
-| E11 | **Song favourites** | Not needed as an engine change: Dial keeps a song favourites store keyed by the existing `listen_stats_track_key` (artist, album and title), saved as `/.echo/song_favorites.bin` (`docs/now-playing.md` section 10). | M2 |
+| E11 | **Song favourites** | Not needed as an engine change: NeoDial keeps a song favourites store keyed by the existing `listen_stats_track_key` (artist, album and title), saved as `/.echo/song_favorites.bin` (`docs/now-playing.md` section 10). | M2 |
 
-If a hook turns out to need a different shape, change it in echopod; don't work around it in Dial.
+If a hook turns out to need a different shape, change it in echopod; don't work around it in NeoDial.
 
-### 3.4 Dial's repo layout
+### 3.4 NeoDial's repo layout
 
 ```
 dial/
@@ -101,18 +101,18 @@ dial/
   src/
     radio/           station rules, membership index, permutation, schedule. Depends on engine core and library only. Fully unit-tested.
     dial/            screens, input model, palettes, drawing; implements app/app.h.
-  platform/          thin wrappers that build the engine's sim and device platforms with Dial's interface
+  platform/          thin wrappers that build the engine's sim and device platforms with NeoDial's interface
   tests/
   tools/             release packaging on top of echopod's Neo tools
   docs/              SPEC.md, now-playing.md, prototype.html, prototype-now-playing.html, neo-hardware.md
 ```
 
-Keep to the engine's rules inside Dial too: no heap, static screen instances, module boundaries enforced by CMake, and the device RAM budget (section 12).
+Keep to the engine's rules inside NeoDial too: no heap, static screen instances, module boundaries enforced by CMake, and the device RAM budget (section 12).
 
 ### 3.5 Save files on the card
 
 - Engine files stay in `/.echo/`: the library, covers, settings the engine owns (volume, equalizer, Bluetooth devices, clock), listening history, resume.
-- Dial's own files go in `/.dial/`, so EchoPod and Dial can share a card without touching each other's files.
+- NeoDial's own files go in `/.neodial/`, so EchoPod and NeoDial can share a card without touching each other's files.
 
 ---
 
@@ -352,9 +352,9 @@ Cap the visible band at `MAX_STATIONS` (default 10). Stations past the cap start
 
 Building the list of a station's tracks on the fly is too slow for big libraries, and keeping it in RAM doesn't fit (20,000 track ids alone would be 80 KB).
 
-- At the end of a rescan, and when a custom station is created, write each station's member track ids to the card: `/.dial/radio/<station id>.bin`, with a small header (format version, library generation, count) and a CRC.
+- At the end of a rescan, and when a custom station is created, write each station's member track ids to the card: `/.neodial/radio/<station id>.bin`, with a small header (format version, library generation, count) and a CRC.
 - Rebuild a station's file when the library generation changes. Do it in the background with a progress note in the station list; the station is unavailable until its file exists.
-- Station definitions, order and hidden flags live in `/.dial/radio/stations.bin`. Version it like EchoPod's other save files.
+- Station definitions, order and hidden flags live in `/.neodial/radio/stations.bin`. Version it like EchoPod's other save files.
 
 ### 8.4 Schedule
 
@@ -382,7 +382,7 @@ The schedule must give, for any wall-clock time, which track is playing and how 
 
 ### 8.7 Stations file (phase 2)
 
-A text file, `/.dial/stations.txt`, read at start. Each block names a station and gives rules; it overrides the on-player edits for the stations it names. Proposed form:
+A text file, `/.neodial/stations.txt`, read at start. Each block names a station and gives rules; it overrides the on-player edits for the stations it names. Proposed form:
 
 ```
 [Morning coffee]
@@ -431,15 +431,15 @@ Not fixable in firmware: Bluetooth codecs, no balanced output, no directional cl
 ## 11. Settings and saved state
 
 - Settings the engine already owns stay in the engine's files: volume, equalizer, shuffle and repeat, Bluetooth devices, clock, screen timeout, brightness. Song favourites go in `/.echo/song_favorites.bin` (E11).
-- Dial's own settings go in `/.dial/settings.bin`, versioned like the engine's save files: palette (Auto / Paper / Ink), wheel clicks, Reduce motion, typeface if more than one ships, Home source order and hidden sources (phase 2).
-- Dial's other files: `/.dial/radio/stations.bin`, `/.dial/radio/<id>.bin`.
+- NeoDial's own settings go in `/.neodial/settings.bin`, versioned like the engine's save files: palette (Auto / Paper / Ink), wheel clicks, Reduce motion, typeface if more than one ships, Home source order and hidden sources (phase 2).
+- NeoDial's other files: `/.neodial/radio/stations.bin`, `/.neodial/radio/<id>.bin`.
 - Remember across power-off: the Home source, where the Shelf was, the tuned station and needle position, what was playing and where (EchoPod's resume), and the Radio live / time-shifted state.
 
 ---
 
 ## 12. Performance and memory
 
-- No heap. On the device, the engine plus Dial's interface must fit the static RAM budget the engine sets for the app (`ECHO_APP_RAM_BUDGET_BYTES`, 128 KB today). Dial replaces EchoPod's screens, so it gets their share, not extra. Report static RAM use in every Dial PR.
+- No heap. On the device, the engine plus NeoDial's interface must fit the static RAM budget the engine sets for the app (`ECHO_APP_RAM_BUDGET_BYTES`, 128 KB today). NeoDial replaces EchoPod's screens, so it gets their share, not extra. Report static RAM use in every NeoDial PR.
 - No per-station track lists in RAM (8.3).
 - Redraw only what changes where you can: the band and needle on Radio, the progress bar on Now Playing, the moving rows in lists. Full redraws during screen slides only.
 - Precompute what doesn't change: the sin/cos table for the selector angles, per-row arc lookups for the curved scales.
@@ -457,24 +457,24 @@ Each milestone works in the simulator first (`neo-sim`, 240 × 320 upright, the 
 - `docs/neo-hardware.md` in echopod has every _Measure_ value from section 4.
 - Done when: a flashed Neo boots echopod's build, plays an album in order without gaps, the measured values are in the doc, and the Echo Mini build and tests are unchanged.
 
-**M0.5: Dial repo** (echopod: E3, E4, E5; Dial: bootstrap)
+**M0.5: NeoDial repo** (echopod: E3, E4, E5; NeoDial: bootstrap)
 - echopod: the engine-only build, the `src/app` split, wheel gestures. EchoPod behaves exactly as before.
-- Dial repo created with echopod as a submodule, a `neo-sim` build that shows a blank Dial Home, the device build, CI and the scheduled job from 3.2.
-- Done when: Dial's simulator and device builds both start, and Dial's CI passes against the pinned engine.
+- NeoDial repo created with echopod as a submodule, a `neo-sim` build that shows a blank NeoDial Home, the device build, CI and the scheduled job from 3.2.
+- Done when: NeoDial's simulator and device builds both start, and NeoDial's CI passes against the pinned engine.
 
-**M1: Dial shell, input and Home** (Dial)
+**M1: NeoDial shell, input and Home** (NeoDial)
 - Wheel clicks with `WHEEL_STEPS_PER_CLICK`, direction, speed detection; OK tap and hold; vol tap and hold; power.
 - Palettes, type sizes, status bar, toasts, volume overlay, slides.
 - Home with the selector, two clicks per source, springing back, the settle delay and fade, and readouts for Playing, Shelf, Settings.
 - Done when: every row of the controls table (5.2) does what it says, in the simulator and on the device.
 
-**M2: Now Playing, Shelf, track lists, Library** (echopod: E6; Dial: the rest)
+**M2: Now Playing, Shelf, track lists, Library** (echopod: E6; NeoDial: the rest)
 - Now Playing with the function dial (`docs/now-playing.md`), and the side buttons' tap, tap-then-turn and hold on every screen. Needs E11 for song favourites.
 - Shelf with fixed pointer, album colours from the rescan, alphabet scale.
 - Album track lists, the Library (7.6).
 - Done when: a 500-album library scrolls at one album per click at full speed, the alphabet scale appears on fast spins, and every list puts the title first in tag order.
 
-**M3: Radio** (echopod: E7, E8, E9; Dial: the rest)
+**M3: Radio** (echopod: E7, E8, E9; NeoDial: the rest)
 - `src/radio` with unit tests: permutation is a bijection; schedule is deterministic for a station, day and time; no artist twice in a row; walking is bounded.
 - Membership index files, built after rescan.
 - Radio screen, clarity, static, the 250 ms tune-in rest, keeping the station when leaving.
@@ -484,12 +484,12 @@ Each milestone works in the simulator first (`neo-sim`, 240 × 320 upright, the 
 **M4: Loudness rings** (dropped)
 - Built, tried on the device, then removed: round covers with rings looked rough on the Neo's screen, and capturing loudness cost CPU on every frame. Square covers and a plain progress bar replace them.
 
-**M5: Settings and the station editor** (Dial)
+**M5: Settings and the station editor** (NeoDial)
 - Settings rows, sleep timer, wheel clicks, palette.
 - The four editor screens, `stations.bin`.
 - Done when: hiding, moving, removing and adding stations persists across power-off and the band matches the list.
 
-**M6: Polish and power** (Dial, plus any power work in echopod)
+**M6: Polish and power** (NeoDial, plus any power work in echopod)
 - Screen timeout and dimming, wake to Playing, screen-off controls.
 - Redraw budgets, Reduce motion, battery test.
 - Done when: an 8-hour playback test with the screen mostly off passes, and no screen drops below the frame rate measured in M0 when turning at full speed.
@@ -499,7 +499,7 @@ Each milestone works in the simulator first (`neo-sim`, 240 × 320 upright, the 
 ## 14. Testing
 
 - **echopod:** every hook comes with unit tests in the engine's style (`ctest --preset dev`), and the Echo Mini build and tests must stay green.
-- **Dial:** unit tests for `radio`, for Now Playing's input logic (`docs/now-playing.md` section 13), and for the input timing (tap vs hold, fast detection, Home's two-click rule and spring-back). CI against the pinned engine on every push, and the scheduled build against echopod's `main` (3.2).
+- **NeoDial:** unit tests for `radio`, for Now Playing's input logic (`docs/now-playing.md` section 13), and for the input timing (tap vs hold, fast detection, Home's two-click rule and spring-back). CI against the pinned engine on every push, and the scheduled build against echopod's `main` (3.2).
 - Simulator: every screen in the prototype reachable, with the same behaviour. Compare by eye against `dial-prototype.html` side by side.
 - Device: the M0 measurements, then each milestone's "done when" on a real Neo.
 
@@ -512,8 +512,8 @@ Each milestone works in the simulator first (`neo-sim`, 240 × 320 upright, the 
 3. Typeface, and whether to ship a monospace face for labels (6.2).
 4. Mixing station audio under static at high sample rates (8.5).
 5. AIFF support.
-6. Name. "Dial" is a working name, and the repo name follows it.
-7. Whether EchoPod's own interface ships as a Neo release once E1 lands, or the Neo board exists in echopod only for Dial.
+6. Name: NeoDial (decided 2026-12-05).
+7. Whether EchoPod's own interface ships as a Neo release once E1 lands, or the Neo board exists in echopod only for NeoDial.
 8. Whether NeoPod's author wants to join the echopod Neo work, and what happens to NeoPod.
 9. A neutral name for the engine, only if a third device ever shares it.
 10. Now Playing's own open questions: `docs/now-playing.md` section 14.

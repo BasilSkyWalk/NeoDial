@@ -1,6 +1,6 @@
-# Working on FosiOS
+# Working on NeoDial
 
-FosiOS follows the same rules as the echopod engine it builds on.
+NeoDial follows the same rules as the echopod engine it builds on.
 
 ## Code
 
@@ -16,19 +16,19 @@ FosiOS follows the same rules as the echopod engine it builds on.
 
 - Functions do one thing, stay short (aim for under 20 lines) and take at most 4 parameters; group more into a struct.
 - Pass small value types by value and larger ones by pointer; `const` wherever data is read-only.
-- No heap. Static screen instances. No mutable globals outside the composition root (`src/fosios/app.c`).
+- No heap. Static screen instances. No mutable globals outside the composition root (`src/neodial/app.c`).
 - Each module exposes only its `include/<module>/` folder; CMake targets decide who may include what.
 - `.clang-format` (the engine's) defines formatting. Warnings are errors (the engine's `echo_options`).
 - Input timing and Radio logic have unit tests in `tests/`; test names describe the behaviour.
 
 ## Engine
 
-- `engine/` is a private copy of echopod (a squashed git subtree of this repository's `engine-line` branch: echopod's history plus FosiOS's own engine hooks). FosiOS is a surprise: nothing about it goes into the public echopod repository, not its name, its features or its hooks.
+- `engine/` is a private copy of echopod (a squashed git subtree of this repository's `engine-line` branch: echopod's history plus NeoDial's own engine hooks). NeoDial is a surprise: nothing about it goes into the public echopod repository, not its name, its features or its hooks.
 - Where engine changes go:
-  - **General fixes** that help EchoPod too go into public echopod first, worded without FosiOS. `tools/update_engine.sh` then merges echopod main into `engine-line` and pulls it into `engine/`.
-  - **FosiOS-only hooks** go onto `engine-line` (clone it, commit with tests, push), then `git subtree pull --prefix engine origin engine-line --squash`.
-  - Don't edit `engine/` directly in FosiOS commits; the next subtree pull would fight it.
-- echopod's Echo Mini build must not pay for FosiOS: check its release code window when a hook lands.
+  - **General fixes** that help EchoPod too go into public echopod first, worded without NeoDial. `tools/update_engine.sh` then merges echopod main into `engine-line` and pulls it into `engine/`.
+  - **NeoDial-only hooks** go onto `engine-line` (clone it, commit with tests, push), then `git subtree pull --prefix engine origin engine-line --squash`.
+  - Don't edit `engine/` directly in NeoDial commits; the next subtree pull would fight it.
+- echopod's Echo Mini build must not pay for NeoDial: check its release code window when a hook lands.
 
 ## Commits and pull requests
 

@@ -1,7 +1,7 @@
 #include <stdio.h>
 
-#include "fosios/draw.h"
 #include "gfx/color.h"
+#include "neodial/draw.h"
 
 static int failures;
 

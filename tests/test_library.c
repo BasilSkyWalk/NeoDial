@@ -3,8 +3,8 @@
 #include <string.h>
 
 #include "check.h"
-#include "fosios/library_menu.h"
 #include "library/library_builder.h"
+#include "neodial/library_menu.h"
 
 enum {
     BUILDER_MEMORY = 360 * 1024,

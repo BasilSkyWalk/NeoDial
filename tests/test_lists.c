@@ -1,7 +1,7 @@
 #include "check.h"
-#include "fosios/motion.h"
-#include "fosios/pointer_list.h"
-#include "fosios/shelf.h"
+#include "neodial/motion.h"
+#include "neodial/pointer_list.h"
+#include "neodial/shelf.h"
 
 static void a_list_starts_on_its_selection_and_stays_inside(void)
 {

@@ -1,4 +1,4 @@
-"""Render FosiOS's own Inter sizes with the engine's font builder."""
+"""Render NeoDial's own Inter sizes with the engine's font builder."""
 
 import argparse
 import json
@@ -13,18 +13,18 @@ font_build = __import__("font_build")
 CONFIG = ROOT / "assets" / "fonts.json"
 FACES = ROOT / "engine" / "assets" / "fonts"
 STYLE = ROOT / ".clang-format"
-SOURCE = ROOT / "src" / "fosios" / "fonts.c"
-HEADER = ROOT / "src" / "fosios" / "include" / "fosios" / "fonts.h"
-WINDOW_SOURCE = ROOT / "src" / "fosios" / "window_fonts.c"
-WINDOW_HEADER = ROOT / "src" / "fosios" / "include" / "fosios" / "window_fonts.h"
-RESIDENT_BITMAPS = ("FOSIOS_REGULAR_10",)
-WINDOW_FONTS = ("FOSIOS_MEDIUM_15", "FOSIOS_MEDIUM_24")
-WINDOW_PREAMBLE = ('#include "fosios/window_fonts.h"\n\n#include <stdint.h>\n\n'
+SOURCE = ROOT / "src" / "neodial" / "fonts.c"
+HEADER = ROOT / "src" / "neodial" / "include" / "neodial" / "fonts.h"
+WINDOW_SOURCE = ROOT / "src" / "neodial" / "window_fonts.c"
+WINDOW_HEADER = ROOT / "src" / "neodial" / "include" / "neodial" / "window_fonts.h"
+RESIDENT_BITMAPS = ("NEODIAL_REGULAR_10",)
+WINDOW_FONTS = ("NEODIAL_MEDIUM_15", "NEODIAL_MEDIUM_24")
+WINDOW_PREAMBLE = ('#include "neodial/window_fonts.h"\n\n#include <stdint.h>\n\n'
                    '#include "core/resident.h"\n\n')
 
 
 def window_name(prefix):
-    return "WINDOW_FONT_" + prefix.removeprefix("FOSIOS_")
+    return "WINDOW_FONT_" + prefix.removeprefix("NEODIAL_")
 
 
 def split_window_fonts(source):
@@ -56,17 +56,17 @@ def main_header(header):
     for prefix in WINDOW_FONTS:
         header = header.replace(f"extern const Font FONT_{prefix};\n", "")
     return header.replace('#include "gfx/font.h"\n',
-                          '#include "fosios/window.h"\n#include "gfx/font.h"\n')
+                          '#include "neodial/window.h"\n#include "gfx/font.h"\n')
 
 
-def fosios_outputs():
+def neodial_outputs():
     config = json.loads(CONFIG.read_text(encoding="utf-8"))
     fonts = [font_build.build_font(spec, config["character_ranges"], FACES)
              for spec in config["fonts"]]
     names = [font.name for font in fonts]
     header = font_build.formatted(font_build.header_source(names), STYLE)
     source = font_build.formatted(font_build.fonts_source(fonts), STYLE)
-    source = source.replace('#include "fonts/fonts.h"', '#include "fosios/fonts.h"')
+    source = source.replace('#include "fonts/fonts.h"', '#include "neodial/fonts.h"')
     source = source.replace("ECHO_RESIDENT static const uint8_t", "static const uint8_t")
     for prefix in RESIDENT_BITMAPS:
         source = source.replace(f"static const uint8_t {prefix}_BITMAP[]",
@@ -83,7 +83,7 @@ def main():
     parser.add_argument("--check", action="store_true",
                         help="fail if the committed fonts differ from a fresh build")
     arguments = parser.parse_args()
-    outputs = fosios_outputs()
+    outputs = neodial_outputs()
     if arguments.check:
         stale = [path for path, text in outputs.items()
                  if not path.exists() or path.read_text(encoding="utf-8") != text]

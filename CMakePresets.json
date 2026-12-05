@@ -3,7 +3,7 @@
   "configurePresets": [
     {
       "name": "neo-sim",
-      "displayName": "FosiOS simulator and tests (240x320, mouse wheel as the wheel)",
+      "displayName": "NeoDial simulator and tests (240x320, mouse wheel as the wheel)",
       "binaryDir": "${sourceDir}/build/neo-sim",
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "Debug",
@@ -13,7 +13,7 @@
     },
     {
       "name": "neo",
-      "displayName": "FosiOS firmware for the Fosi DAP Neo (Cortex-M3, Release -O2)",
+      "displayName": "NeoDial firmware for the Fosi DAP Neo (Cortex-M3, Release -O2)",
       "binaryDir": "${sourceDir}/build/neo",
       "toolchainFile": "${sourceDir}/engine/cmake/arm-none-eabi.cmake",
       "cacheVariables": {
@@ -22,7 +22,7 @@
         "ECHO_BOARD": "neo",
         "ECHO_BUILD_SIM": "OFF",
         "ECHO_BUILD_DEVICE": "ON",
-        "FOSIOS_BUILD_TESTS": "OFF"
+        "NEODIAL_BUILD_TESTS": "OFF"
       }
     }
   ],
