@@ -144,7 +144,7 @@ static void auto_off_steps_through_its_choices(void)
     }
 }
 
-static void usb_mode_switches_between_drives_and_dac(void)
+static void usb_mode_switches_between_storage_and_dac(void)
 {
     Stations stations = {.count = 0};
     Prefs prefs = prefs_defaults();
@@ -156,7 +156,7 @@ static void usb_mode_switches_between_drives_and_dac(void)
                    .prefs = &prefs,
                    .stations = &stations,
                    .sleep = &sleep};
-    const char *const expected[] = {"Drives", "DAC", "Drives"};
+    const char *const expected[] = {"Storage", "DAC", "Storage"};
     for (int press = 0; press < 3; press++) {
         ListRow row = {.valid = false};
         CHECK(setup_row(&setup, SETUP_USB_MODE, &row));
@@ -164,6 +164,29 @@ static void usb_mode_switches_between_drives_and_dac(void)
         CHECK_EQUAL(SETUP_CHANGED, setup_press(&setup, SETUP_USB_MODE));
     }
     CHECK_EQUAL(USB_MODE_DAC, settings.settings.usb_mode);
+}
+
+static void asking_when_connected_starts_on_and_turns_off(void)
+{
+    Stations stations = {.count = 0};
+    Prefs prefs = prefs_defaults();
+    SleepTimer sleep = {.choice = 0};
+    SettingsStore settings = {.settings = settings_defaults()};
+    EqualizerStore equalizer = {.choice = {.preset = EQUALIZER_PRESET_OFF}};
+    Setup setup = {.settings = &settings,
+                   .equalizer = &equalizer,
+                   .prefs = &prefs,
+                   .stations = &stations,
+                   .sleep = &sleep};
+    ListRow row = {.valid = false};
+    CHECK(setup_row(&setup, SETUP_USB_PROMPT, &row));
+    CHECK(strcmp(row.value, "On") == 0);
+    CHECK_EQUAL(SETUP_CHANGED, setup_press(&setup, SETUP_USB_PROMPT));
+    CHECK_EQUAL(USB_PROMPT_OFF, settings.settings.options[OPTION_USB_PROMPT]);
+    CHECK(setup_row(&setup, SETUP_USB_PROMPT, &row));
+    CHECK(strcmp(row.value, "Off") == 0);
+    CHECK_EQUAL(SETUP_CHANGED, setup_press(&setup, SETUP_USB_PROMPT));
+    CHECK_EQUAL(USB_PROMPT_ON, settings.settings.options[OPTION_USB_PROMPT]);
 }
 
 int main(void)
@@ -177,7 +200,8 @@ int main(void)
         every_row_has_a_name,
         toggles_flip_the_preferences,
         auto_off_steps_through_its_choices,
-        usb_mode_switches_between_drives_and_dac,
+        usb_mode_switches_between_storage_and_dac,
+        asking_when_connected_starts_on_and_turns_off,
     };
     return check_run(cases, (int)(sizeof cases / sizeof cases[0]));
 }

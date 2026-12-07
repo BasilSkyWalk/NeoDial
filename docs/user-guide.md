@@ -20,7 +20,7 @@ On the first start, NeoDial scans the card, finds the album covers and builds th
 
 ## Updating
 
-1. While NeoDial runs, with Settings → USB mode on Drives, connect the Neo to your computer and copy the new `DP3_Vnnn.IMG` to the top level of the internal storage.
+1. While NeoDial runs, connect the Neo to your computer, pick Storage, and copy the new `DP3_Vnnn.IMG` to the top level of the internal storage.
 2. Eject both drives and unplug. NeoDial installs the update with a percentage, then switches off.
 3. Switch it on.
 
@@ -84,14 +84,21 @@ Put audiobooks in a top-level folder called `Audiobooks` and podcasts in one cal
 
 Settings → Bluetooth → On, then Pair new device, and pick your headphones from the list. NeoDial reconnects to remembered headphones; a remembered device can also be connected, disconnected or forgotten from its own page. Headphone buttons for play, pause, next and previous work.
 
+## Connecting to a computer or phone
+
+When you plug the Neo into a computer or phone, it asks what to be:
+
+- **Storage**: the microSD card and the internal storage show up as drives, for copying music or an update.
+- **DAC**: a USB sound card, playing through the Neo's headphone output (see below).
+- **Charge only**: it just charges and keeps playing.
+
+Turn to one and press OK. Holding OK, or waiting 5 seconds, picks the one marked in orange: Settings → USB mode (Storage or DAC). Turn Settings → Ask when connected off to always use USB mode without asking. A charger that isn't a computer doesn't ask.
+
 ## Using the Neo as a USB DAC
 
-The Neo can be a USB sound card for a computer or phone, playing through its own headphone output.
-
-1. Settings → USB mode → DAC. It takes effect the next time you plug in.
-2. Plug in the USB cable. The Neo shows "USB DAC". No driver is needed on Windows 10 and later, macOS, Linux or Android.
-3. On the computer, choose **NeoDial** as the sound output.
-4. Start low. The DAC has its own volume, separate from music, starting at 30 of 50 and remembered for next time. The computer's volume works too.
+1. Plug in the USB cable and pick DAC. The Neo shows "USB DAC". No driver is needed on Windows 10 and later, macOS, Linux or Android.
+2. On the computer, choose **NeoDial** as the sound output.
+3. Start low. The DAC has its own volume, separate from music, starting at 30 of 50 and remembered for next time. The computer's volume works too.
 
 | Control | In DAC mode |
 |---|---|
@@ -103,8 +110,6 @@ The Neo can be a USB sound card for a computer or phone, playing through its own
 | Power, press | Screen off and on |
 
 It plays 16 or 24-bit at 44.1 or 48 kHz; set the computer to 48 kHz if it offers higher rates. The equalizer doesn't apply. The screen goes off by itself after the Screen timeout.
-
-In DAC mode the drives don't appear, so set USB mode back to Drives to copy music or an update.
 
 ## Settings
 
@@ -118,7 +123,8 @@ In DAC mode the drives don't appear, so set USB mode back to Drives to copy musi
 | Battery | Charge level |
 | Screen timeout | How long before the screen goes off; it dims 5 seconds before |
 | Auto off | Switches off after a while with nothing playing (never while playing or charging) |
-| USB mode | Drives (the card and internal storage show up on the computer) or DAC (a USB sound card, see Using the Neo as a USB DAC), from the next plug-in |
+| USB mode | Storage or DAC: what plugging into a computer does, or the choice marked when it asks |
+| Ask when connected | On: choose Storage, DAC or Charge only each time you plug in. Off: always use USB mode |
 | Brightness | Screen brightness |
 | Reduce motion | No sliding or easing |
 | Palette | Auto, Paper (light) or Ink (dark) |
