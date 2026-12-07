@@ -2353,9 +2353,11 @@ static void update_screens(uint32_t fraction)
     home_update(&app.home, app.now_ms, fraction);
     shelf_update(&app.shelf, fraction);
     if (shelf_opened(&app.shelf, app.now_ms)) {
-        shelf_end_open(&app.shelf);
         if (top() == SCREEN_SHELF) {
             open_album();
+        }
+        if (top() == SCREEN_SHELF || !app.slide.active) {
+            shelf_end_open(&app.shelf);
         }
     }
     pointer_list_update(&app.library_rows[0].list, fraction);
