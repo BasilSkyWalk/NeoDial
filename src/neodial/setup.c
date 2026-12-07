@@ -13,6 +13,7 @@ static const char *const ROW_NAMES[SETUP_ROW_COUNT] = {
     [SETUP_BATTERY] = "Battery",
     [SETUP_SCREEN_TIMEOUT] = "Screen timeout",
     [SETUP_AUTO_OFF] = "Auto off",
+    [SETUP_USB_MODE] = "USB mode",
     [SETUP_BRIGHTNESS] = "Brightness",
     [SETUP_REDUCE_MOTION] = "Reduce motion",
     [SETUP_PALETTE] = "Palette",
@@ -125,6 +126,10 @@ static void value_text(const Setup *setup, int index, StringBuilder *builder)
     case SETUP_AUTO_OFF:
         auto_off_text(setup->settings->settings.auto_off, builder);
         return;
+    case SETUP_USB_MODE:
+        string_builder_append(
+            builder, setup->settings->settings.usb_mode == USB_MODE_DAC ? "DAC" : "Drives");
+        return;
     case SETUP_BRIGHTNESS:
         string_builder_append_unsigned(builder, setup->settings->settings.brightness);
         string_builder_append(builder, " of ");
@@ -182,7 +187,6 @@ static void next_sleep(Setup *setup)
 void setup_apply_hardware(const Settings *settings)
 {
     settings_store_apply_hardware(settings);
-    hal_system_set_usb_mode(HAL_USB_MODE_STORAGE);
     hal_system_set_usb_prompt(false);
 }
 
@@ -204,6 +208,13 @@ static void next_auto_off(Setup *setup)
 {
     Settings *settings = &setup->settings->settings;
     settings->auto_off = (uint8_t)((settings->auto_off + 1) % AUTO_OFF_OPTION_COUNT);
+    save_settings(setup);
+}
+
+static void next_usb_mode(Setup *setup)
+{
+    Settings *settings = &setup->settings->settings;
+    settings->usb_mode = settings->usb_mode == USB_MODE_DAC ? USB_MODE_STORAGE : USB_MODE_DAC;
     save_settings(setup);
 }
 
@@ -242,6 +253,9 @@ SetupResult setup_press(Setup *setup, int index)
         return SETUP_CHANGED;
     case SETUP_AUTO_OFF:
         next_auto_off(setup);
+        return SETUP_CHANGED;
+    case SETUP_USB_MODE:
+        next_usb_mode(setup);
         return SETUP_CHANGED;
     case SETUP_BRIGHTNESS:
         next_brightness(setup);

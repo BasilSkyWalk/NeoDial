@@ -23,6 +23,7 @@ NeoDial is unofficial: it isn't made, endorsed or supported by Fosi Audio. Fosi 
 - **Now Playing**: the cover and a dial of controls that rises when you turn: play/pause, position, queue, shuffle/repeat and favourite.
 - **Radio**: your own music as named stations (everything, playlists, favourites, genres, decades, forgotten, unplayed, late night) that play on a schedule. Tune between them through static. Add, hide and reorder stations on the player.
 - **Books and Podcasts**, from `Audiobooks` and `Podcasts` folders, remembering where you stopped.
+- **USB DAC**: a sound card for a computer or phone, with the wheel as its volume knob.
 - **Bluetooth** headphones, an equalizer, a sleep timer, light and dark palettes, screen dimming and Auto off.
 - FLAC, ALAC, MP3, AAC, Opus, Ogg Vorbis, QOA and WAV.
 

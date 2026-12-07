@@ -35,6 +35,7 @@
 #include "neodial/catalog.h"
 #include "neodial/chrome.h"
 #include "neodial/cover.h"
+#include "neodial/dac_keys.h"
 #include "neodial/history_facts.h"
 #include "neodial/home.h"
 #include "neodial/home_view.h"
@@ -121,6 +122,7 @@ typedef struct SideHold {
 typedef struct NeoDialApp {
     const Palette *palette;
     Input input;
+    DacPress dac_pending;
     Home home;
     HomeView view;
     ScreenKind stack[STACK_DEPTH];
@@ -2693,21 +2695,50 @@ struct ListenHistory *app_history_to_export(void)
 
 void app_remember_dac_volume(uint8_t level)
 {
-    (void)level;
+    app.settings.settings.dac_volume = level;
+    (void)settings_store_save(&app.settings);
 }
 
 uint32_t app_dac_keys_start(void)
 {
-    return 0;
+    input_init(&app.input);
+    app.dac_pending = (DacPress){.key = APP_DAC_KEY_NONE, .count = 0};
+    return settings_screen_timeout_ms(&app.settings.settings);
+}
+
+static DacPress next_dac_press(uint32_t now_ms)
+{
+    HalKeyTransition transition;
+    while (hal_input_next_transition(&transition)) {
+        input_key(&app.input, transition);
+    }
+    input_update(&app.input, now_ms);
+    InputAction action;
+    while (input_next(&app.input, &action)) {
+        DacPress press = dac_press_of(action);
+        if (press.count > 0) {
+            return press;
+        }
+    }
+    return (DacPress){.key = APP_DAC_KEY_NONE, .count = 0};
 }
 
 AppDacKey app_dac_next_key(void)
 {
-    return APP_DAC_KEY_NONE;
+    if (app.dac_pending.count == 0) {
+        app.dac_pending = next_dac_press(hal_clock_milliseconds());
+    }
+    if (app.dac_pending.count == 0) {
+        return APP_DAC_KEY_NONE;
+    }
+    app.dac_pending.count--;
+    return app.dac_pending.key;
 }
 
 void app_dac_keys_stop(void)
 {
+    input_init(&app.input);
+    app.dac_pending = (DacPress){.key = APP_DAC_KEY_NONE, .count = 0};
 }
 
 void app_choice_show(const char *title, const StringId *options, int count, int current)

@@ -20,7 +20,7 @@ On the first start, NeoDial scans the card, finds the album covers and builds th
 
 ## Updating
 
-1. While NeoDial runs, connect the Neo to your computer and copy the new `DP3_Vnnn.IMG` to the top level of the internal storage.
+1. While NeoDial runs, with Settings → USB mode on Drives, connect the Neo to your computer and copy the new `DP3_Vnnn.IMG` to the top level of the internal storage.
 2. Eject both drives and unplug. NeoDial installs the update with a percentage, then switches off.
 3. Switch it on.
 
@@ -84,6 +84,28 @@ Put audiobooks in a top-level folder called `Audiobooks` and podcasts in one cal
 
 Settings → Bluetooth → On, then Pair new device, and pick your headphones from the list. NeoDial reconnects to remembered headphones; a remembered device can also be connected, disconnected or forgotten from its own page. Headphone buttons for play, pause, next and previous work.
 
+## Using the Neo as a USB DAC
+
+The Neo can be a USB sound card for a computer or phone, playing through its own headphone output.
+
+1. Settings → USB mode → DAC. It takes effect the next time you plug in.
+2. Plug in the USB cable. The Neo shows "USB DAC". No driver is needed on Windows 10 and later, macOS, Linux or Android.
+3. On the computer, choose the new sound output. It's named **EchoPod**, after the engine NeoDial is built on.
+4. Start low. The DAC has its own volume, separate from music, starting at 30 of 50 and remembered for next time. The computer's volume works too.
+
+| Control | In DAC mode |
+|---|---|
+| Turn the wheel | Volume |
+| Vol + / Vol −, press | Volume one step |
+| Vol +, hold / Vol −, hold | Next / previous song on the computer |
+| OK, press | Play / pause on the computer |
+| OK, hold | Leave DAC mode (or unplug) |
+| Power, press | Screen off and on |
+
+It plays 16 or 24-bit at 44.1 or 48 kHz; set the computer to 48 kHz if it offers higher rates. The equalizer doesn't apply. The screen goes off by itself after the Screen timeout.
+
+In DAC mode the drives don't appear, so set USB mode back to Drives to copy music or an update.
+
 ## Settings
 
 | Setting | What it does |
@@ -96,6 +118,7 @@ Settings → Bluetooth → On, then Pair new device, and pick your headphones fr
 | Battery | Charge level |
 | Screen timeout | How long before the screen goes off; it dims 5 seconds before |
 | Auto off | Switches off after a while with nothing playing (never while playing or charging) |
+| USB mode | Drives (the card and internal storage show up on the computer) or DAC (a USB sound card, see Using the Neo as a USB DAC), from the next plug-in |
 | Brightness | Screen brightness |
 | Reduce motion | No sliding or easing |
 | Palette | Auto, Paper (light) or Ink (dark) |
@@ -108,7 +131,7 @@ FLAC, ALAC, MP3, AAC, Opus, Ogg Vorbis, QOA and WAV. Covers come from art embedd
 
 ## Not there yet
 
-- USB DAC mode: connecting to a computer always shows the drives.
+
 - Balance.
 - Hiding or reordering Home's sources.
 
