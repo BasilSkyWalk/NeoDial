@@ -6,7 +6,7 @@ NeoDial is unofficial. It isn't made, endorsed or supported by Fosi Audio.
 
 ## Before you install
 
-- **Know the way back.** Fosi doesn't publish a firmware download for the DAP Neo, so the only sure way back to the stock firmware is a backup of your own player, made in recovery mode before you install. See [Going back to the stock firmware](going-back-to-stock.md). If you skip the backup, you can still run NeoDial, but you can't return to stock on your own.
+- **Know the way back.** The surest way back to the stock firmware is a backup of your own player, made in recovery mode before you install. See [Going back to the stock firmware](going-back-to-stock.md). If you skip the backup, each release also carries Fosi Audio's official stock firmware, for emergencies only; its tool needs a Windows computer.
 - **Music goes on the microSD card**, FAT32 or exFAT, in any folder layout. NeoDial keeps its library, covers and settings in a hidden `.echo` folder on the card, so leave some free space. If the card is full, it says so and saves nothing.
 - Charge the player before installing.
 

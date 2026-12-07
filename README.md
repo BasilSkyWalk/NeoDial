@@ -17,44 +17,36 @@ NeoDial is unofficial: it isn't made, endorsed or supported by Fosi Audio. Fosi 
 
 ## What it does
 
-- **Home**: a dial of sources with a live readout of each: Library, Shelf, Playing, Radio, Books, Podcasts and Settings.
-- **Shelf**: every album as a rack of CD cases. Turn through them; OK swings the case open to its songs.
-- **Library**: songs, artists, album artists, albums, genres, playlists and folders, with fast A–Z jumps.
-- **Now Playing**: the cover and a dial of controls that rises when you turn: play/pause, position, queue, shuffle/repeat and favourite.
-- **Radio**: your own music as named stations (everything, playlists, favourites, genres, decades, forgotten, unplayed, late night) that play on a schedule. Tune between them through static. Add, hide and reorder stations on the player.
-- **Books and Podcasts**, from `Audiobooks` and `Podcasts` folders, remembering where you stopped.
-- **USB DAC**: a sound card for a computer or phone, with the wheel as its volume knob.
-- **Bluetooth** headphones, an equalizer, a sleep timer, light and dark palettes, screen dimming and Auto off.
-- FLAC, ALAC, MP3, AAC, Opus, Ogg Vorbis, QOA and WAV.
+- **Home** is a dial of sources, each with a live readout: Library, Shelf, Playing, Radio, Books, Podcasts and Settings.
+- **Shelf** shows every album as a rack of CD cases. OK swings a case open to its songs.
+- **Library** lists songs, artists, album artists, albums, genres, playlists and folders, with fast A–Z jumps.
+- **Now Playing** shows the cover. Turn the wheel and a dial of controls rises: play/pause, position, queue, shuffle/repeat and favourite.
+- **Radio** turns your own music into stations that play on a schedule. You tune between them through static.
+- **Books and Podcasts** come from `Audiobooks` and `Podcasts` folders and remember where you stopped.
+- **USB DAC** makes the Neo a sound card for a computer or phone, with the wheel as its volume knob.
+- It also has Bluetooth headphones, an equalizer, a sleep timer, light and dark palettes and a clock you set on the player.
+- It plays FLAC, ALAC, MP3, AAC, Opus, Ogg Vorbis, QOA and WAV.
 
 ## Installing
 
-1. **Back up your stock firmware first** ([how](docs/going-back-to-stock.md)). Fosi doesn't publish a firmware download for the Neo, so this backup is the only way back.
-2. Download `DP3_Vnnn.IMG` from the latest release.
+1. **Back up your stock firmware first** ([how](docs/going-back-to-stock.md)).
+2. Download `DP3_Vnnn.IMG` from the [latest release](https://github.com/BasilSkyWalk/NeoDial/releases/latest).
 3. Connect the Neo over USB and copy the file to the top level of its internal storage (not the microSD card).
 4. Eject, unplug, and switch the Neo off and on. The stock firmware installs it and NeoDial starts.
 
-To update, copy the new file the same way while NeoDial runs, then eject and unplug: NeoDial installs it and switches off. Everything else, including the controls, is in the [user guide](docs/user-guide.md).
+To update, copy the new file the same way while NeoDial runs, then eject and unplug. NeoDial installs it and switches off.
+
+Each release also carries Fosi Audio's official stock firmware, passed on with their permission. It's for emergencies only: recovering a player that won't start, or going back to stock when something went wrong.
+
+The [user guide](docs/user-guide.md) covers the controls and everything else.
 
 ## Built on EchoPod
 
-NeoDial is an interface on top of the [EchoPod](https://github.com/BasilSkyWalk/echopod) engine (the open firmware for the FiiO Echo Mini), which does the playback, decoding, library, Bluetooth and the Neo's hardware. The engine lives in `engine/` as a git subtree of this repository's `engine-line` branch. General engine fixes go into EchoPod first; NeoDial-only hooks stay on `engine-line`. See `docs/CONTRIBUTING.md`.
-
-- `docs/SPEC.md`: the product spec (written under the working names Dial and FosiOS). It decides behaviour.
-- `docs/now-playing.md`: the Now Playing dial and the side buttons.
-- `docs/prototype.html`: the interactive prototype. It decides look and feel; open it in a browser.
-
-Fonts: `tools/build_fonts.py` renders NeoDial's Inter sizes from `assets/fonts.json` into `src/neodial/fonts.c`; run it after changing `assets/fonts.json` and commit the result (`--check` compares, on the same machine).
+NeoDial is an interface on top of the [EchoPod](https://github.com/BasilSkyWalk/echopod) engine, the open firmware for the FiiO Echo Mini. The engine does the playback, decoding, library, Bluetooth and the Neo's hardware. It lives in `engine/`.
 
 ## Building
 
-Clone with the engine:
-
-```
-git clone https://github.com/BasilSkyWalk/NeoDial.git
-```
-
-Simulator (240 × 320; the mouse wheel or arrow keys turn the wheel, Enter is OK, +/− volume, P power) and tests:
+Simulator and tests:
 
 ```
 cmake --preset neo-sim
@@ -63,6 +55,8 @@ ctest --preset neo-sim
 build/neo-sim/engine/platform/sim/echo_sim
 ```
 
+In the simulator, the mouse wheel or arrow keys turn the wheel, Enter is OK, +/− is volume and P is power.
+
 Neo firmware (needs `arm-none-eabi-gcc`):
 
 ```
@@ -70,18 +64,9 @@ cmake --preset neo
 cmake --build --preset neo
 ```
 
-This writes `build/neo/DP3_Vnnn.IMG` and `neo_slot.bin` (the same firmware as a slot image for recovery mode). The version (`ECHO_FIRMWARE_VERSION`, shown in Settings → About) and the image number (`ECHO_NEO_IMAGE_NUMBER`) are set in `CMakeLists.txt`: 1.0.0 is `DP3_V300.IMG`, and each release goes one number higher. Image numbers must stay above the stock firmware's 137. `build/neo/sd-card/.echo/neo_image.bin` is only needed if the Neo can't read its internal flash. See `engine/docs/neo-hardware.md`.
+This writes `build/neo/DP3_Vnnn.IMG` and `neo_slot.bin`, the same firmware as a slot image for recovery mode.
 
-Code rules, the engine-first rule and commit style are in `docs/CONTRIBUTING.md`.
-
-## Layout
-
-```
-engine/        the EchoPod engine (subtree of engine-line)
-src/neodial/   the interface: implements the engine's app/app.h
-tests/         host tests
-docs/          user guide, recovery, spec and prototype
-```
+[CONTRIBUTING.md](docs/CONTRIBUTING.md) has the code rules, how engine changes land and how versions are numbered. [SPEC.md](docs/SPEC.md) is the product spec.
 
 ## Licence
 
