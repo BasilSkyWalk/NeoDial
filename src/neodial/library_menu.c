@@ -307,15 +307,6 @@ bool library_menu_plays(const LibraryLevel *level)
     return level->plays;
 }
 
-static void append_upper(StringBuilder *builder, const char *text)
-{
-    for (const char *letter = text; *letter != '\0'; letter++) {
-        char value = *letter;
-        string_builder_append_char(builder,
-                                   value >= 'a' && value <= 'z' ? (char)(value - 32) : value);
-    }
-}
-
 void library_menu_context(const LibraryLevel *level, char *buffer, size_t capacity)
 {
     StringBuilder builder = string_builder_make(buffer, capacity);
@@ -340,13 +331,13 @@ void library_menu_context(const LibraryLevel *level, char *buffer, size_t capaci
     case BROWSE_GROUP_TRACKS:
         break;
     }
-    append_upper(&builder, level->title);
+    chrome_append_upper(&builder, level->title);
 }
 
 void library_menu_label(const LibraryLevel *level, char *buffer, size_t capacity)
 {
     StringBuilder builder = string_builder_make(buffer, capacity);
-    append_upper(&builder, level->title);
+    chrome_append_upper(&builder, level->title);
     if (!level->menu) {
         string_builder_append(&builder, " \xC2\xB7 ");
         append_count(&builder, (uint32_t)(level->count - 1));

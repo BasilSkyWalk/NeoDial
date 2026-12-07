@@ -275,11 +275,7 @@ static void plain_readout(const Readout *readout, HomeSource source)
 {
     char heading[24];
     StringBuilder builder = string_builder_make(heading, sizeof heading);
-    for (const char *letter = home_source_name(source); *letter != '\0'; letter++) {
-        char value = *letter;
-        string_builder_append_char(&builder,
-                                   value >= 'a' && value <= 'z' ? (char)(value - 32) : value);
-    }
+    chrome_append_upper(&builder, home_source_name(source));
     label(readout, heading);
     DrawText note = {.font = &FONT_NEODIAL_REGULAR_12, .color = readout->view->palette->mute};
     text(readout, note, (Point){16, 90}, "Coming in a later update");

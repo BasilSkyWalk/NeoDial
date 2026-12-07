@@ -396,15 +396,6 @@ static void draw_modes(const Arc *arc, const Dial *dial)
     }
 }
 
-static void append_upper(StringBuilder *builder, const char *text)
-{
-    for (const char *letter = text; *letter != '\0'; letter++) {
-        char value = *letter;
-        string_builder_append_char(builder,
-                                   value >= 'a' && value <= 'z' ? (char)(value - 32) : value);
-    }
-}
-
 static const char *queue_line(const NowPlaying *screen, StringBuilder *builder)
 {
     int offset = screen->dial.queue;
@@ -416,7 +407,7 @@ static const char *queue_line(const NowPlaying *screen, StringBuilder *builder)
     string_builder_append(builder, offset > 0 ? "NEXT " : "EARLIER ");
     string_builder_append_unsigned(builder, (uint32_t)magnitude(offset));
     string_builder_append(builder, DOT);
-    append_upper(builder, entry->track.title);
+    chrome_append_upper(builder, entry->track.title);
     return "OK PLAYS IT";
 }
 

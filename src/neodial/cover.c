@@ -85,14 +85,28 @@ static Color sample(const Image *image, uint32_t fx, uint32_t fy)
 
 void cover_draw_smooth(Canvas *canvas, CoverArt art, Point centre, int side)
 {
-    if (!art.present || side <= art.image.width) {
+    if (!art.present || side <= 1 || art.image.width < 2 || art.image.height < 2 ||
+        side <= art.image.width) {
         cover_draw(canvas, art, centre, side);
         return;
     }
-    int left = centre.x - side / 2;
-    int top = centre.y - side / 2;
-    cover_draw_quad_smooth(canvas, art.image, (Quad){left, side, top, side, top, side},
-                           (QuadLight){COLOR_LIGHT_FULL, COLOR_LIGHT_FULL}, 0);
+    Rect area = {centre.x - side / 2, centre.y - side / 2, side, side};
+    Rect visible = rect_intersection(canvas->clip, area);
+    if (rect_is_empty(visible)) {
+        return;
+    }
+    uint32_t step_x = ((uint32_t)(art.image.width - 1) << FIXED_BITS) / (uint32_t)(side - 1);
+    uint32_t step_y = ((uint32_t)(art.image.height - 1) << FIXED_BITS) / (uint32_t)(side - 1);
+    for (int y = visible.y; y < visible.y + visible.height; y++) {
+        uint32_t fy = (uint32_t)(y - area.y) * step_y;
+        Color *row = canvas->pixels +
+                     (size_t)(y - canvas->bounds.y) * (size_t)canvas->bounds.width +
+                     (visible.x - canvas->bounds.x);
+        uint32_t fx = (uint32_t)(visible.x - area.x) * step_x;
+        for (int x = 0; x < visible.width; x++, fx += step_x) {
+            row[x] = sample(&art.image, fx, fy);
+        }
+    }
 }
 
 static int along(int from, int to, int offset, int span)

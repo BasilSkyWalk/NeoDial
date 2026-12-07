@@ -502,9 +502,7 @@ static void open_radio(void)
 
 static void leave_radio(void)
 {
-    if (app.radio.active) {
-        up_next_clear(&app.player.up_next);
-    }
+    up_next_clear(&app.player.up_next);
     station_player_leave(&app.radio);
 }
 
@@ -514,12 +512,7 @@ static void radio_context(void)
         return;
     }
     StringBuilder context = string_builder_make(app.context, sizeof app.context);
-    for (const char *letter = app.stations.list[app.radio.station].name; *letter != '\0';
-         letter++) {
-        char value = *letter;
-        string_builder_append_char(&context,
-                                   value >= 'a' && value <= 'z' ? (char)(value - 32) : value);
-    }
+    chrome_append_upper(&context, app.stations.list[app.radio.station].name);
     string_builder_append(&context, app.radio.live ? " \xC2\xB7 LIVE" : " \xC2\xB7 TIME-SHIFTED");
 }
 
@@ -1111,11 +1104,7 @@ static void play_from_tracks(void)
     }
     StringBuilder context = string_builder_make(app.context, sizeof app.context);
     string_builder_append(&context, "ALBUM \xC2\xB7 ");
-    for (const char *letter = app.tracks.title; *letter != '\0'; letter++) {
-        char value = *letter;
-        string_builder_append_char(&context,
-                                   value >= 'a' && value <= 'z' ? (char)(value - 32) : value);
-    }
+    chrome_append_upper(&context, app.tracks.title);
     open_now_playing();
 }
 
@@ -1659,11 +1648,7 @@ static void draw_placeholder(Canvas *canvas)
 {
     char label[32];
     StringBuilder builder = string_builder_make(label, sizeof label);
-    for (const char *letter = home_source_name(app.opened); *letter != '\0'; letter++) {
-        char value = *letter;
-        string_builder_append_char(&builder,
-                                   value >= 'a' && value <= 'z' ? (char)(value - 32) : value);
-    }
+    chrome_append_upper(&builder, home_source_name(app.opened));
     chrome_placeholder(canvas, app.palette, label, app.view.battery_percent);
 }
 
@@ -2514,6 +2499,7 @@ ECHO_STARTUP_CODE static void start_engine(void)
     player_init(&app.player, &app.library.library);
     settings_store_restore_playback(&app.settings, &app.player, hal_clock_microseconds());
     player_restore(&app.player);
+    up_next_clear(&app.player.up_next);
     setup_apply_hardware(&app.settings.settings);
     equalizer_store_apply(&app.equalizer);
     cover_cache_open(&app.covers, &app.library.library);

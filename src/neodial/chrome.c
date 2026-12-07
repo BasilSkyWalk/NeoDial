@@ -174,3 +174,12 @@ void chrome_minutes_seconds(char *text, uint32_t milliseconds)
     string_builder_append_char(&builder, (char)('0' + seconds % 60 / 10));
     string_builder_append_char(&builder, (char)('0' + seconds % 10));
 }
+
+void chrome_append_upper(StringBuilder *builder, const char *text)
+{
+    for (const char *letter = text; *letter != '\0'; letter++) {
+        char value = *letter;
+        string_builder_append_char(builder,
+                                   value >= 'a' && value <= 'z' ? (char)(value - 32) : value);
+    }
+}

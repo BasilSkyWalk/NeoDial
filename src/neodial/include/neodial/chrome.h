@@ -2,6 +2,7 @@
 
 #include <stdint.h>
 
+#include "core/string_builder.h"
 #include "gfx/canvas.h"
 #include "neodial/palette.h"
 
@@ -26,3 +27,4 @@ void chrome_splash(Canvas *canvas, const Palette *palette, const char *caption,
 
 extern const char CHROME_PRODUCT_NAME[];
 void chrome_minutes_seconds(char *text, uint32_t milliseconds);
+void chrome_append_upper(StringBuilder *builder, const char *text);
