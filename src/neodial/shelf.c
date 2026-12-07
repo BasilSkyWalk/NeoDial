@@ -30,7 +30,10 @@ enum {
     TAB_INSET = 8,
     DARK_BACKGROUND = 128,
     TRIG_ONE = 32767,
-    LID_TURN = 13500,
+    LID_TURN = 11500,
+    OPEN_SHIFT = 34,
+    PAGE_LINES = 5,
+    PAGE_ROWS = 16,
     LID_DEPTH = 1100,
     DISC_RADIUS = 74,
     DATA_RADIUS = 55,
@@ -359,8 +362,31 @@ static void draw_tray(Canvas *canvas, Rect tray, Color album)
     draw_disc(canvas, centre, 2 * HOLE_RADIUS, plastic);
 }
 
+static void draw_page(Canvas *canvas, Quad page, Color paper)
+{
+    image_fill_quad(canvas, page, paper);
+    for (int line = 0; line < PAGE_LINES; line++) {
+        bool heading = line == 0;
+        int32_t from = MOTION_ONE / 5;
+        int32_t to = heading ? MOTION_ONE / 2 : MOTION_ONE * 4 / 5;
+        int row = 3 + 2 * line;
+        int thick = heading ? 3 : 1;
+        Quad text = {
+            .left = page.left + (int)(page.width * from / MOTION_ONE),
+            .width = (int)(page.width * (to - from) / MOTION_ONE),
+            .left_top = lerp(page.left_top, page.right_top, from) +
+                        lerp(page.left_height, page.right_height, from) * row / PAGE_ROWS,
+            .left_height = thick,
+            .right_top = lerp(page.left_top, page.right_top, to) +
+                         lerp(page.left_height, page.right_height, to) * row / PAGE_ROWS,
+            .right_height = thick,
+        };
+        image_fill_quad(canvas, text, draw_fade(paper, BLACK, heading ? 150 : 70));
+    }
+}
+
 static void draw_lid(Canvas *canvas, CoverArt art, Color album, int32_t amount,
-                     const Palette *palette)
+                     const Palette *palette, int hinge_x)
 {
     int angle = (int)(amount * LID_TURN / MOTION_ONE);
     int cosine = draw_cos(angle);
@@ -373,7 +399,7 @@ static void draw_lid(Canvas *canvas, CoverArt art, Color album, int32_t amount,
     int hinge_top = MID_Y - CASE / 2;
     int free_top = MID_Y - near / 2;
     if (reach > 0) {
-        Quad lid = {.left = CENTRE_LEFT,
+        Quad lid = {.left = hinge_x,
                     .width = reach,
                     .left_top = hinge_top,
                     .left_height = CASE,
@@ -390,27 +416,29 @@ static void draw_lid(Canvas *canvas, CoverArt art, Color album, int32_t amount,
         }
         return;
     }
-    Quad inside = {.left = CENTRE_LEFT + reach,
+    Quad inside = {.left = hinge_x + reach,
                    .width = -reach,
                    .left_top = free_top,
                    .left_height = near,
                    .right_top = hinge_top,
                    .right_height = CASE};
-    image_fill_quad(canvas, inside, draw_fade(COLOR_RGB(0xF2, 0xF0, 0xEA), album, 40));
+    draw_page(canvas, draw_shell(canvas, inside, palette, REST_SHADE),
+              draw_fade(COLOR_RGB(0xF2, 0xF0, 0xEA), album, 64));
 }
 
 static void draw_open_case(Canvas *canvas, const Shelf *shelf, const ShelfSpine *spine,
                            CoverArt art, const ShelfLook *look)
 {
-    Rect tray = {CENTRE_LEFT, MID_Y - CASE / 2, CASE, CASE};
-    draw_hinge(canvas, (Quad){.left = CENTRE_LEFT,
+    int32_t amount = open_amount(shelf, look->now_ms);
+    Rect tray = {lerp(CENTRE_LEFT, CENTRE_LEFT + OPEN_SHIFT, amount), MID_Y - CASE / 2, CASE, CASE};
+    draw_tray(canvas, tray, spine->color);
+    draw_lid(canvas, art, spine->color, amount, look->palette, tray.x);
+    draw_hinge(canvas, (Quad){.left = tray.x,
                               .width = CASE,
                               .left_top = tray.y,
                               .left_height = CASE,
                               .right_top = tray.y,
                               .right_height = CASE});
-    draw_tray(canvas, tray, spine->color);
-    draw_lid(canvas, art, spine->color, open_amount(shelf, look->now_ms), look->palette);
 }
 
 static CoverArt art_for(const Shelf *shelf, const ShelfLook *look, int index,
