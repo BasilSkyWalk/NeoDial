@@ -116,7 +116,7 @@ It plays 16 or 24-bit at 44.1 or 48 kHz; set the computer to 48 kHz if it offers
 | Setting | What it does |
 |---|---|
 | Radio stations | Show, hide, move and add stations |
-| Equalizer | Presets: Off, Retro, Bass, Heavy, Pop, Jazz, Unique, Custom |
+| Equalizer | Presets: Off, Retro, Bass, Heavy, Pop, Jazz, Unique. Also through Bluetooth; not in USB DAC mode |
 | Sleep timer | Off, 15, 30 or 60 minutes, then pause |
 | Bluetooth | Headphones |
 | Battery | Charge level |
