@@ -45,7 +45,7 @@ enum {
 };
 
 static const uint8_t INQUIRY_HEADER[8] = {0x00, 0x80, 0x02, 0x02, 31, 0, 0, 0};
-static const char INQUIRY_VENDOR[] = "ECHOPOD ";
+
 static const char INQUIRY_REVISION[] = "0.1 ";
 
 static uint32_t le32(const uint8_t *bytes)
@@ -184,6 +184,16 @@ static void fill_text(uint8_t *bytes, const char *text, uint32_t length)
     }
 }
 
+static void fill_upper_text(uint8_t *bytes, const char *text, uint32_t length)
+{
+    fill_text(bytes, text, length);
+    for (uint32_t index = 0; index < length; index++) {
+        if (bytes[index] >= 'a' && bytes[index] <= 'z') {
+            bytes[index] = (uint8_t)(bytes[index] - 'a' + 'A');
+        }
+    }
+}
+
 static void inquiry(Msc *msc, const MscLun *lun, const uint8_t *block)
 {
     if ((block[1] & INQUIRY_EVPD) != 0) {
@@ -193,7 +203,7 @@ static void inquiry(Msc *msc, const MscLun *lun, const uint8_t *block)
     for (uint32_t index = 0; index < sizeof INQUIRY_HEADER; index++) {
         msc->response[index] = INQUIRY_HEADER[index];
     }
-    fill_text(msc->response + 8, INQUIRY_VENDOR, 8);
+    fill_upper_text(msc->response + 8, ECHO_PRODUCT_NAME, 8);
     fill_text(msc->response + 16, lun->product, MSC_PRODUCT_LENGTH);
     fill_text(msc->response + 32, INQUIRY_REVISION, 4);
     respond(msc, MSC_RESPONSE_CAPACITY);
