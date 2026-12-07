@@ -30,6 +30,14 @@ NeoDial follows the same rules as the echopod engine it builds on.
   - Don't edit `engine/` directly in NeoDial commits; the next subtree pull would fight it.
 - echopod's Echo Mini build must not pay for NeoDial: check its release code window when a hook lands.
 
+## Docs, fonts and versions
+
+- `docs/SPEC.md` is the product spec, written under the working names Dial and FosiOS. It decides behaviour. `docs/now-playing.md` covers the Now Playing dial and the side buttons.
+- `docs/prototype.html` is the interactive prototype. It decides look and feel; open it in a browser.
+- `tools/build_fonts.py` renders NeoDial's Inter sizes from `assets/fonts.json` into `src/neodial/fonts.c`. Run it after changing `assets/fonts.json` and commit the result (`--check` compares, on the same machine).
+- The version (`ECHO_FIRMWARE_VERSION`, shown in Settings → About) and the image number (`ECHO_NEO_IMAGE_NUMBER`) are set in `CMakeLists.txt`. 1.0.0 is `DP3_V300.IMG`, and each release goes one number higher. Image numbers must stay above the stock firmware's 137.
+- `build/neo/sd-card/.echo/neo_image.bin` is only needed if the Neo can't read its internal flash. See `engine/docs/neo-hardware.md`.
+
 ## Commits and pull requests
 
 - Commit subjects start with `feat:`, `fix:`, `docs:`, `test:` or `chore:` and say what changes for the player or the project.
