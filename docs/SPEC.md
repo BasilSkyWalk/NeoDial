@@ -299,7 +299,7 @@ Every way into the music, as plain lists in the same style as Settings (tall row
 
 ### 7.7 Settings
 
-- A fixed pointer list. Rows: **Radio stations** ("n of m on"), Equalizer, Sleep timer, Wheel clicks (Audible / Silent), Bluetooth, Battery (info only), then the engine's existing settings that still apply (screen timeout, Auto off, brightness, Reduce motion, palette, typeface if more than one ships, date & time, rescan, about).
+- A fixed pointer list. Rows: **Radio stations** ("n of m on"), Equalizer, Sleep timer, Bluetooth, Battery (info only), then the engine's existing settings that still apply (screen timeout, Auto off, brightness, Reduce motion, palette, typeface if more than one ships, date & time, rescan, about).
 - **OK** changes the value under the pointer, or opens its screen.
 - **Sleep timer** cycles Off → 15 → 30 → 60 min. When it ends, playback pauses and a toast says so.
 
@@ -380,7 +380,7 @@ The schedule must give, for any wall-clock time, which track is playing and how 
 
 ### 8.6 Wheel click sound
 
-- Optional (Settings → Wheel clicks, default Audible): a 6 ms decaying noise tick mixed into the output on each click.
+- No click sound. An optional 6 ms tick on each click (Settings → Wheel clicks) shipped in 1.0 and was removed: it caused audio problems on the player.
 - Only while the output is already running. Don't wake the DAC for it.
 
 ### 8.7 Stations file (phase 2)
@@ -434,7 +434,7 @@ Not fixable in firmware: Bluetooth codecs, no balanced output, no directional cl
 ## 11. Settings and saved state
 
 - Settings the engine already owns stay in the engine's files: volume, equalizer, shuffle and repeat, Bluetooth devices, clock, screen timeout, brightness. Song favourites go in `/.echo/song_favorites.bin` (E11).
-- NeoDial's own settings go in `/.neodial/settings.bin`, versioned like the engine's save files: palette (Auto / Paper / Ink), wheel clicks, Reduce motion, typeface if more than one ships, Home source order and hidden sources (phase 2).
+- NeoDial's own settings go in `/.neodial/settings.bin`, versioned like the engine's save files: palette (Auto / Paper / Ink), Reduce motion, typeface if more than one ships, Home source order and hidden sources (phase 2).
 - NeoDial's other files: `/.neodial/radio/stations.bin`, `/.neodial/radio/<id>.bin`.
 - Remember across power-off: the Home source, where the Shelf was, the tuned station and needle position, what was playing and where (EchoPod's resume), and the Radio live / time-shifted state.
 
@@ -488,7 +488,7 @@ Each milestone works in the simulator first (`neo-sim`, 240 × 320 upright, the 
 - Built, tried on the device, then removed: round covers with rings looked rough on the Neo's screen, and capturing loudness cost CPU on every frame. Square covers and a plain progress bar replace them.
 
 **M5: Settings and the station editor** (NeoDial)
-- Settings rows, sleep timer, wheel clicks, palette.
+- Settings rows, sleep timer, palette.
 - The four editor screens, `stations.bin`.
 - Done when: hiding, moving, removing and adding stations persists across power-off and the band matches the list.
 

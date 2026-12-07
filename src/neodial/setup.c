@@ -8,11 +8,12 @@ static const char *const ROW_NAMES[SETUP_ROW_COUNT] = {
     [SETUP_STATIONS] = "Radio stations",
     [SETUP_EQUALIZER] = "Equalizer",
     [SETUP_SLEEP] = "Sleep timer",
-    [SETUP_CLICKS] = "Wheel clicks",
     [SETUP_BLUETOOTH] = "Bluetooth",
     [SETUP_BATTERY] = "Battery",
     [SETUP_SCREEN_TIMEOUT] = "Screen timeout",
     [SETUP_AUTO_OFF] = "Auto off",
+    [SETUP_USB_MODE] = "USB mode",
+    [SETUP_USB_PROMPT] = "Ask when connected",
     [SETUP_BRIGHTNESS] = "Brightness",
     [SETUP_REDUCE_MOTION] = "Reduce motion",
     [SETUP_PALETTE] = "Palette",
@@ -90,6 +91,11 @@ static void auto_off_text(uint8_t option, StringBuilder *builder)
     string_builder_append(builder, " min");
 }
 
+static bool asks_when_connected(const Setup *setup)
+{
+    return setup->settings->settings.options[OPTION_USB_PROMPT] == USB_PROMPT_ON;
+}
+
 static void value_text(const Setup *setup, int index, StringBuilder *builder)
 {
     switch ((SetupRow)index) {
@@ -105,9 +111,6 @@ static void value_text(const Setup *setup, int index, StringBuilder *builder)
         string_builder_append(builder, sleep);
         return;
     }
-    case SETUP_CLICKS:
-        string_builder_append(builder, setup->prefs->wheel_clicks ? "Audible" : "Silent");
-        return;
     case SETUP_BLUETOOTH:
         string_builder_append(builder, setup->bluetooth != NULL ? setup->bluetooth : "");
         return;
@@ -124,6 +127,13 @@ static void value_text(const Setup *setup, int index, StringBuilder *builder)
         return;
     case SETUP_AUTO_OFF:
         auto_off_text(setup->settings->settings.auto_off, builder);
+        return;
+    case SETUP_USB_MODE:
+        string_builder_append(
+            builder, setup->settings->settings.usb_mode == USB_MODE_DAC ? "DAC" : "Storage");
+        return;
+    case SETUP_USB_PROMPT:
+        string_builder_append(builder, asks_when_connected(setup) ? "On" : "Off");
         return;
     case SETUP_BRIGHTNESS:
         string_builder_append_unsigned(builder, setup->settings->settings.brightness);
@@ -182,8 +192,6 @@ static void next_sleep(Setup *setup)
 void setup_apply_hardware(const Settings *settings)
 {
     settings_store_apply_hardware(settings);
-    hal_system_set_usb_mode(HAL_USB_MODE_STORAGE);
-    hal_system_set_usb_prompt(false);
 }
 
 static void save_settings(Setup *setup)
@@ -207,6 +215,20 @@ static void next_auto_off(Setup *setup)
     save_settings(setup);
 }
 
+static void next_usb_mode(Setup *setup)
+{
+    Settings *settings = &setup->settings->settings;
+    settings->usb_mode = settings->usb_mode == USB_MODE_DAC ? USB_MODE_STORAGE : USB_MODE_DAC;
+    save_settings(setup);
+}
+
+static void flip_usb_prompt(Setup *setup)
+{
+    uint8_t *prompt = &setup->settings->settings.options[OPTION_USB_PROMPT];
+    *prompt = *prompt == USB_PROMPT_ON ? USB_PROMPT_OFF : USB_PROMPT_ON;
+    save_settings(setup);
+}
+
 static void next_brightness(Setup *setup)
 {
     Settings *settings = &setup->settings->settings;
@@ -227,10 +249,6 @@ SetupResult setup_press(Setup *setup, int index)
     case SETUP_SLEEP:
         next_sleep(setup);
         return SETUP_CHANGED;
-    case SETUP_CLICKS:
-        setup->prefs->wheel_clicks = !setup->prefs->wheel_clicks;
-        (void)prefs_save(setup->prefs);
-        return SETUP_CHANGED;
     case SETUP_BLUETOOTH:
         return SETUP_OPEN_BLUETOOTH;
     case SETUP_BATTERY:
@@ -242,6 +260,12 @@ SetupResult setup_press(Setup *setup, int index)
         return SETUP_CHANGED;
     case SETUP_AUTO_OFF:
         next_auto_off(setup);
+        return SETUP_CHANGED;
+    case SETUP_USB_MODE:
+        next_usb_mode(setup);
+        return SETUP_CHANGED;
+    case SETUP_USB_PROMPT:
+        flip_usb_prompt(setup);
         return SETUP_CHANGED;
     case SETUP_BRIGHTNESS:
         next_brightness(setup);

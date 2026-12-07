@@ -1,7 +1,7 @@
 add_library(neodial_hal_stubs STATIC hal_stubs.c)
 target_link_libraries(neodial_hal_stubs PUBLIC echo_hal PRIVATE echo_options)
 
-foreach(neodial_test palette draw input motion awake bt_menu window home lists tuner setup dial)
+foreach(neodial_test palette draw input dac_keys motion awake bt_menu window home lists tuner setup dial)
     add_executable(test_${neodial_test} test_${neodial_test}.c)
     target_link_libraries(test_${neodial_test} PRIVATE neodial_app neodial_hal_stubs echo_options)
     add_test(NAME test_${neodial_test} COMMAND test_${neodial_test})

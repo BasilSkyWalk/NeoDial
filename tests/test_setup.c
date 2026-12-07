@@ -2,6 +2,7 @@
 
 #include "app/startup.h"
 #include "check.h"
+#include "core/hash.h"
 #include "neodial/prefs.h"
 #include "neodial/setup.h"
 
@@ -16,20 +17,33 @@ void app_startup_return(void)
 
 static void preferences_survive_a_round_trip(void)
 {
-    Prefs prefs = {.palette = PALETTE_INK,
-                   .wheel_clicks = false,
-                   .reduce_motion = true,
-                   .station_id = 0x20003,
-                   .needle = -4000};
+    Prefs prefs = {
+        .palette = PALETTE_INK, .reduce_motion = true, .station_id = 0x20003, .needle = -4000};
     uint8_t bytes[PREFS_BYTES];
     prefs_encode(&prefs, bytes);
     Prefs back = prefs_defaults();
     CHECK(prefs_decode(bytes, sizeof bytes, &back));
     CHECK_EQUAL(PALETTE_INK, back.palette);
-    CHECK(!back.wheel_clicks);
     CHECK(back.reduce_motion);
     CHECK_EQUAL(0x20003, back.station_id);
     CHECK_EQUAL(-4000, back.needle);
+}
+
+static void an_older_file_with_clicks_saved_still_loads(void)
+{
+    Prefs prefs = {.palette = PALETTE_PAPER, .station_id = 0x10002, .needle = 120};
+    uint8_t bytes[PREFS_BYTES];
+    prefs_encode(&prefs, bytes);
+    bytes[6] = 1;
+    uint32_t check = hash_update(HASH_START, bytes, PREFS_BYTES - 4);
+    for (int index = 0; index < 4; index++) {
+        bytes[PREFS_BYTES - 4 + index] = (uint8_t)(check >> (8 * index));
+    }
+    Prefs back = prefs_defaults();
+    CHECK(prefs_decode(bytes, sizeof bytes, &back));
+    CHECK_EQUAL(PALETTE_PAPER, back.palette);
+    CHECK_EQUAL(0x10002, back.station_id);
+    CHECK_EQUAL(120, back.needle);
 }
 
 static void damaged_preferences_are_refused(void)
@@ -42,10 +56,9 @@ static void damaged_preferences_are_refused(void)
     CHECK(!prefs_decode(bytes, 8, &prefs));
 }
 
-static void the_defaults_have_clicks_on_and_no_station(void)
+static void the_defaults_have_the_auto_palette_and_no_station(void)
 {
     Prefs prefs = prefs_defaults();
-    CHECK(prefs.wheel_clicks);
     CHECK_EQUAL(PALETTE_AUTO, prefs.palette);
     CHECK_EQUAL(PREFS_NO_STATION, prefs.station_id);
 }
@@ -106,8 +119,6 @@ static void toggles_flip_the_preferences(void)
     Prefs prefs = prefs_defaults();
     SleepTimer sleep = {.choice = 0};
     Setup setup = {.prefs = &prefs, .stations = &stations, .sleep = &sleep, .now_ms = 100};
-    CHECK_EQUAL(SETUP_CHANGED, setup_press(&setup, SETUP_CLICKS));
-    CHECK(!prefs.wheel_clicks);
     CHECK_EQUAL(PALETTE_AUTO, prefs.palette);
     CHECK_EQUAL(SETUP_LOOK_CHANGED, setup_press(&setup, SETUP_PALETTE));
     CHECK_EQUAL(PALETTE_PAPER, prefs.palette);
@@ -144,17 +155,65 @@ static void auto_off_steps_through_its_choices(void)
     }
 }
 
+static void usb_mode_switches_between_storage_and_dac(void)
+{
+    Stations stations = {.count = 0};
+    Prefs prefs = prefs_defaults();
+    SleepTimer sleep = {.choice = 0};
+    SettingsStore settings = {.settings = settings_defaults()};
+    EqualizerStore equalizer = {.choice = {.preset = EQUALIZER_PRESET_OFF}};
+    Setup setup = {.settings = &settings,
+                   .equalizer = &equalizer,
+                   .prefs = &prefs,
+                   .stations = &stations,
+                   .sleep = &sleep};
+    const char *const expected[] = {"Storage", "DAC", "Storage"};
+    for (int press = 0; press < 3; press++) {
+        ListRow row = {.valid = false};
+        CHECK(setup_row(&setup, SETUP_USB_MODE, &row));
+        CHECK(strcmp(row.value, expected[press]) == 0);
+        CHECK_EQUAL(SETUP_CHANGED, setup_press(&setup, SETUP_USB_MODE));
+    }
+    CHECK_EQUAL(USB_MODE_DAC, settings.settings.usb_mode);
+}
+
+static void asking_when_connected_starts_on_and_turns_off(void)
+{
+    Stations stations = {.count = 0};
+    Prefs prefs = prefs_defaults();
+    SleepTimer sleep = {.choice = 0};
+    SettingsStore settings = {.settings = settings_defaults()};
+    EqualizerStore equalizer = {.choice = {.preset = EQUALIZER_PRESET_OFF}};
+    Setup setup = {.settings = &settings,
+                   .equalizer = &equalizer,
+                   .prefs = &prefs,
+                   .stations = &stations,
+                   .sleep = &sleep};
+    ListRow row = {.valid = false};
+    CHECK(setup_row(&setup, SETUP_USB_PROMPT, &row));
+    CHECK(strcmp(row.value, "On") == 0);
+    CHECK_EQUAL(SETUP_CHANGED, setup_press(&setup, SETUP_USB_PROMPT));
+    CHECK_EQUAL(USB_PROMPT_OFF, settings.settings.options[OPTION_USB_PROMPT]);
+    CHECK(setup_row(&setup, SETUP_USB_PROMPT, &row));
+    CHECK(strcmp(row.value, "Off") == 0);
+    CHECK_EQUAL(SETUP_CHANGED, setup_press(&setup, SETUP_USB_PROMPT));
+    CHECK_EQUAL(USB_PROMPT_ON, settings.settings.options[OPTION_USB_PROMPT]);
+}
+
 int main(void)
 {
     static const CheckCase cases[] = {
         preferences_survive_a_round_trip,
+        an_older_file_with_clicks_saved_still_loads,
         damaged_preferences_are_refused,
-        the_defaults_have_clicks_on_and_no_station,
+        the_defaults_have_the_auto_palette_and_no_station,
         the_sleep_timer_counts_down_in_minutes,
         the_sleep_timer_ends_once,
         every_row_has_a_name,
         toggles_flip_the_preferences,
         auto_off_steps_through_its_choices,
+        usb_mode_switches_between_storage_and_dac,
+        asking_when_connected_starts_on_and_turns_off,
     };
     return check_run(cases, (int)(sizeof cases / sizeof cases[0]));
 }

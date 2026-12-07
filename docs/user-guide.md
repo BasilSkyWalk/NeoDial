@@ -20,7 +20,7 @@ On the first start, NeoDial scans the card, finds the album covers and builds th
 
 ## Updating
 
-1. While NeoDial runs, connect the Neo to your computer and copy the new `DP3_Vnnn.IMG` to the top level of the internal storage.
+1. While NeoDial runs, connect the Neo to your computer, pick Storage, and copy the new `DP3_Vnnn.IMG` to the top level of the internal storage.
 2. Eject both drives and unplug. NeoDial installs the update with a percentage, then switches off.
 3. Switch it on.
 
@@ -84,6 +84,33 @@ Put audiobooks in a top-level folder called `Audiobooks` and podcasts in one cal
 
 Settings → Bluetooth → On, then Pair new device, and pick your headphones from the list. NeoDial reconnects to remembered headphones; a remembered device can also be connected, disconnected or forgotten from its own page. Headphone buttons for play, pause, next and previous work.
 
+## Connecting to a computer or phone
+
+When you plug the Neo into a computer or phone, it asks what to be:
+
+- **Storage**: the microSD card and the internal storage show up as drives, for copying music or an update.
+- **DAC**: a USB sound card, playing through the Neo's headphone output (see below).
+- **Charge only**: it just charges and keeps playing.
+
+Turn to one and press OK. Holding OK, or waiting 5 seconds, picks the one marked in orange: Settings → USB mode (Storage or DAC). Turn Settings → Ask when connected off to always use USB mode without asking. A charger that isn't a computer doesn't ask.
+
+## Using the Neo as a USB DAC
+
+1. Plug in the USB cable and pick DAC. The Neo shows "USB DAC". No driver is needed on Windows 10 and later, macOS, Linux or Android.
+2. On the computer, choose **NeoDial** as the sound output.
+3. Start low. The DAC has its own volume, separate from music, starting at 30 of 50 and remembered for next time. The computer's volume works too.
+
+| Control | In DAC mode |
+|---|---|
+| Turn the wheel | Volume |
+| Vol + / Vol −, press | Volume one step |
+| Vol +, hold / Vol −, hold | Next / previous song on the computer |
+| OK, press | Play / pause on the computer |
+| OK, hold | Leave DAC mode (or unplug) |
+| Power, press | Screen off and on |
+
+It plays 16 or 24-bit at 44.1 or 48 kHz; set the computer to 48 kHz if it offers higher rates. The equalizer doesn't apply. The screen goes off by itself after the Screen timeout.
+
 ## Settings
 
 | Setting | What it does |
@@ -91,11 +118,12 @@ Settings → Bluetooth → On, then Pair new device, and pick your headphones fr
 | Radio stations | Show, hide, move and add stations |
 | Equalizer | Presets: Off, Retro, Bass, Heavy, Pop, Jazz, Unique, Custom |
 | Sleep timer | Off, 15, 30 or 60 minutes, then pause |
-| Wheel clicks | Audible or Silent ticks when turning |
 | Bluetooth | Headphones |
 | Battery | Charge level |
 | Screen timeout | How long before the screen goes off; it dims 5 seconds before |
 | Auto off | Switches off after a while with nothing playing (never while playing or charging) |
+| USB mode | Storage or DAC: what plugging into a computer does, or the choice marked when it asks |
+| Ask when connected | On: choose Storage, DAC or Charge only each time you plug in. Off: always use USB mode |
 | Brightness | Screen brightness |
 | Reduce motion | No sliding or easing |
 | Palette | Auto, Paper (light) or Ink (dark) |
@@ -108,7 +136,7 @@ FLAC, ALAC, MP3, AAC, Opus, Ogg Vorbis, QOA and WAV. Covers come from art embedd
 
 ## Not there yet
 
-- USB DAC mode: connecting to a computer always shows the drives.
+
 - Balance.
 - Hiding or reordering Home's sources.
 

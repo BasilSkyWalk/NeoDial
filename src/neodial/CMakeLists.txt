@@ -22,6 +22,7 @@ add_library(neodial_app STATIC
     dial.c
     chrome.c
     cover.c
+    dac_keys.c
     draw.c
     fonts.c
     history_facts.c

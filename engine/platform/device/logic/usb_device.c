@@ -30,6 +30,7 @@ enum {
     BULK_IN_PACKET_OFFSET = 22,
     BULK_OUT_PACKET_OFFSET = 29,
     FEATURE_ENDPOINT_HALT = 0,
+    STRING_LANGUAGES = 0,
     STRING_SERIAL = 3
 };
 
@@ -77,7 +78,6 @@ static const uint8_t DEVICE_QUALIFIER[] = {10, 6, 0x00, 0x02, 0x00, 0x00, 0x00, 
                                            1,  0};
 
 static const uint8_t LANGUAGES[] = {4, 3, 0x09, 0x04};
-static const uint8_t PRODUCT[] = {16, 3, 'E', 0, 'c', 0, 'h', 0, 'o', 0, 'P', 0, 'o', 0, 'd', 0};
 
 UsbSetup usb_setup_parse(const uint8_t packet[8])
 {
@@ -86,16 +86,22 @@ UsbSetup usb_setup_parse(const uint8_t packet[8])
                       (uint16_t)(packet[6] | packet[7] << 8)};
 }
 
+static void put_utf16(uint8_t *descriptor, const char *text, size_t capacity)
+{
+    size_t length = 0;
+    while (text[length] != '\0' && length < capacity) {
+        descriptor[2 + 2 * length] = (uint8_t)text[length];
+        length++;
+    }
+    descriptor[0] = (uint8_t)(2 + 2 * length);
+    descriptor[1] = DESCRIPTOR_STRING;
+}
+
 void usb_device_init(UsbDevice *device, const char *serial, uint8_t lun_count)
 {
     *device = (UsbDevice){.configuration = 0, .lun_count = lun_count};
-    size_t length = 0;
-    while (serial[length] != '\0' && length < USB_SERIAL_CAPACITY) {
-        device->serial[2 + 2 * length] = (uint8_t)serial[length];
-        length++;
-    }
-    device->serial[0] = (uint8_t)(2 + 2 * length);
-    device->serial[1] = DESCRIPTOR_STRING;
+    put_utf16(device->serial, serial, USB_SERIAL_CAPACITY);
+    put_utf16(device->product, ECHO_PRODUCT_NAME, USB_PRODUCT_CAPACITY);
 }
 
 static UsbReply stall(void)
@@ -116,14 +122,16 @@ static UsbReply data(const uint8_t *bytes, size_t length, UsbSetup setup)
 
 static UsbReply string_descriptor(const UsbDevice *device, uint8_t index, UsbSetup setup)
 {
-    static const uint8_t *const STRINGS[] = {LANGUAGES, PRODUCT, PRODUCT};
+    if (index == STRING_LANGUAGES) {
+        return data(LANGUAGES, LANGUAGES[0], setup);
+    }
     if (index == STRING_SERIAL) {
         return data(device->serial, device->serial[0], setup);
     }
-    if (index >= sizeof STRINGS / sizeof STRINGS[0]) {
+    if (index > STRING_SERIAL) {
         return stall();
     }
-    return data(STRINGS[index], STRINGS[index][0], setup);
+    return data(device->product, device->product[0], setup);
 }
 
 static uint16_t packet_size(UsbSpeed speed)

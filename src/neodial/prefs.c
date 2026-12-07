@@ -35,7 +35,7 @@ static uint32_t le32(const uint8_t *bytes)
 Prefs prefs_defaults(void)
 {
     return (Prefs){.palette = PALETTE_AUTO,
-                   .wheel_clicks = true,
+
                    .reduce_motion = false,
                    .station_id = PREFS_NO_STATION,
                    .needle = 0};
@@ -49,7 +49,7 @@ void prefs_encode(const Prefs *prefs, uint8_t *bytes)
     put_le32(bytes, MAGIC);
     bytes[4] = PREFS_VERSION;
     bytes[5] = (uint8_t)prefs->palette;
-    bytes[6] = prefs->wheel_clicks;
+
     bytes[7] = prefs->reduce_motion;
     put_le32(bytes + 8, prefs->station_id);
     put_le32(bytes + 12, (uint32_t)prefs->needle);
@@ -64,7 +64,7 @@ bool prefs_decode(const uint8_t *bytes, uint32_t length, Prefs *prefs)
         return false;
     }
     *prefs = (Prefs){.palette = (PaletteKind)bytes[5],
-                     .wheel_clicks = bytes[6] != 0,
+
                      .reduce_motion = bytes[7] != 0,
                      .station_id = le32(bytes + 8),
                      .needle = (int32_t)le32(bytes + 12)};

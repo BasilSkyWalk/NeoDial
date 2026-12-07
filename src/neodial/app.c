@@ -35,6 +35,7 @@
 #include "neodial/catalog.h"
 #include "neodial/chrome.h"
 #include "neodial/cover.h"
+#include "neodial/dac_keys.h"
 #include "neodial/history_facts.h"
 #include "neodial/home.h"
 #include "neodial/home_view.h"
@@ -80,7 +81,6 @@ enum {
     QUEUE_COUNT_MOST = 99,
     VOLUME_FAST_STEPS = 3,
     WINDOW_STALE = -1000,
-    CLICK_LEVEL = 18000,
     STATIC_WHILE_TUNING = BAND_STATIC_MOST / 3,
     NO_ALBUM = -1
 };
@@ -118,9 +118,19 @@ typedef struct SideHold {
     const char *text;
 } SideHold;
 
+typedef struct UsbChoice {
+    RowList list;
+    const StringId *options;
+    int count;
+    int current;
+    int result;
+    char label[ROW_TEXT_BYTES];
+} UsbChoice;
+
 typedef struct NeoDialApp {
     const Palette *palette;
     Input input;
+    DacPress dac_pending;
     Home home;
     HomeView view;
     ScreenKind stack[STACK_DEPTH];
@@ -178,6 +188,7 @@ typedef struct NeoDialApp {
     bool books_present;
     bool podcasts_present;
     RowList settings_list;
+    UsbChoice choice;
     StationEditor editor;
     RowList books_list;
     RowList shows_list;
@@ -1626,9 +1637,6 @@ static void read_input(void)
         awake_touch(&app.awake, app.now_ms);
         set_dimmed(false);
         app.dirty = true;
-        if (app.display_on && action.kind == INPUT_TURN && app.prefs.wheel_clicks) {
-            hal_audio_click(CLICK_LEVEL);
-        }
         if (turn_is_volume(action)) {
             volume_step(action.direction * (action.fast ? VOLUME_FAST_STEPS : 1));
         } else if (act_on_side(action)) {
@@ -2693,38 +2701,122 @@ struct ListenHistory *app_history_to_export(void)
 
 void app_remember_dac_volume(uint8_t level)
 {
-    (void)level;
+    app.settings.settings.dac_volume = level;
+    (void)settings_store_save(&app.settings);
 }
 
 uint32_t app_dac_keys_start(void)
 {
-    return 0;
+    input_init(&app.input);
+    app.dac_pending = (DacPress){.key = APP_DAC_KEY_NONE, .count = 0};
+    return settings_screen_timeout_ms(&app.settings.settings);
+}
+
+static DacPress next_dac_press(uint32_t now_ms)
+{
+    HalKeyTransition transition;
+    while (hal_input_next_transition(&transition)) {
+        input_key(&app.input, transition);
+    }
+    input_update(&app.input, now_ms);
+    InputAction action;
+    while (input_next(&app.input, &action)) {
+        DacPress press = dac_press_of(action);
+        if (press.count > 0) {
+            return press;
+        }
+    }
+    return (DacPress){.key = APP_DAC_KEY_NONE, .count = 0};
 }
 
 AppDacKey app_dac_next_key(void)
 {
-    return APP_DAC_KEY_NONE;
+    if (app.dac_pending.count == 0) {
+        app.dac_pending = next_dac_press(hal_clock_milliseconds());
+    }
+    if (app.dac_pending.count == 0) {
+        return APP_DAC_KEY_NONE;
+    }
+    app.dac_pending.count--;
+    return app.dac_pending.key;
 }
 
 void app_dac_keys_stop(void)
 {
+    input_init(&app.input);
+    app.dac_pending = (DacPress){.key = APP_DAC_KEY_NONE, .count = 0};
+}
+
+static bool choice_row(void *context, int index, ListRow *row)
+{
+    const UsbChoice *choice = context;
+    copy_text(row->title, sizeof row->title, i18n_text(choice->options[index]));
+    row->marked = index == choice->current;
+    return true;
 }
 
 void app_choice_show(const char *title, const StringId *options, int count, int current)
 {
-    (void)title;
-    (void)options;
-    (void)count;
-    (void)current;
+    UsbChoice *choice = &app.choice;
+    *choice = (UsbChoice){.options = options, .count = count, .current = current, .result = -1};
+    copy_text(choice->label, sizeof choice->label, title);
+    spoken_upper(choice->label);
+    row_list_open(&choice->list, count, current, false);
+    input_init(&app.input);
+    app.last_frame_ms = hal_clock_milliseconds();
+    awake_touch(&app.awake, app.last_frame_ms);
+    set_dimmed(false);
+    if (!app.display_on) {
+        set_display(true);
+    }
+}
+
+static void draw_choice(void *context, Canvas *canvas)
+{
+    const UsbChoice *choice = context;
+    RowListLook look = {.palette = app.palette,
+                        .battery_percent = app.view.battery_percent,
+                        .label = choice->label,
+                        .hint = "OK CHOOSES"};
+    row_list_draw(canvas, &choice->list, look);
+}
+
+static void follow_choice(UsbChoice *choice, InputAction action)
+{
+    if (action.kind == INPUT_TURN) {
+        row_list_turn(&choice->list, action.direction);
+    } else if (action.kind == INPUT_OK) {
+        choice->result = choice->list.list.selected;
+    } else if (action.kind == INPUT_HOME) {
+        choice->result = choice->current;
+    }
 }
 
 int app_choice_step(void)
 {
-    return -1;
+    UsbChoice *choice = &app.choice;
+    app.now_ms = hal_clock_milliseconds();
+    HalKeyTransition transition;
+    while (hal_input_next_transition(&transition)) {
+        input_key(&app.input, transition);
+    }
+    input_update(&app.input, app.now_ms);
+    InputAction action;
+    while (choice->result < 0 && input_next(&app.input, &action)) {
+        follow_choice(choice, action);
+    }
+    pointer_list_update(&choice->list.list,
+                        motion_ease_fraction(app.now_ms - app.last_frame_ms, app.reduce_motion));
+    app.last_frame_ms = app.now_ms;
+    row_list_prepare(&choice->list, choice_row, choice);
+    render_with((FrameDrawer){.draw = draw_choice, .context = choice});
+    return choice->result;
 }
 
 void app_choice_close(void)
 {
+    input_init(&app.input);
+    awake_touch(&app.awake, hal_clock_milliseconds());
     app.dirty = true;
 }
 
