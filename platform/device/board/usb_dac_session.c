@@ -121,8 +121,8 @@ static void state_text(char *text, size_t capacity)
     if (usb_audio_sample_bytes(&audio) == 0) {
         char volume[NUMBER_CAPACITY];
         number_text(volume, sizeof volume, shared->dac_volume);
-        const char *arguments[] = {volume};
-        i18n_format(&line, STR_USB_CHOOSE_OUTPUT, arguments, 1);
+        const char *arguments[] = {volume, ECHO_PRODUCT_NAME};
+        i18n_format(&line, STR_USB_CHOOSE_OUTPUT, arguments, 2);
     } else if (open_rate == 0) {
         string_builder_append(&line, i18n_text(STR_USB_OUTPUT_FAILED));
     } else {

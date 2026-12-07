@@ -9,7 +9,8 @@ enum {
     USB_PACKET_SIZE = 64,
     USB_HIGH_SPEED_PACKET_SIZE = 512,
     USB_CONFIGURATION_LENGTH = 32,
-    USB_SERIAL_CAPACITY = 16
+    USB_SERIAL_CAPACITY = 16,
+    USB_PRODUCT_CAPACITY = 16
 };
 
 typedef struct UsbSetup {
@@ -54,6 +55,7 @@ typedef struct UsbDevice {
     uint8_t lun_count;
     uint8_t scratch[4];
     uint8_t serial[2 + 2 * USB_SERIAL_CAPACITY];
+    uint8_t product[2 + 2 * USB_PRODUCT_CAPACITY];
     bool high_speed_allowed;
     UsbSpeed speed;
     uint8_t configuration_reply[USB_CONFIGURATION_LENGTH];
