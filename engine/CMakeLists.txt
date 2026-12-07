@@ -23,6 +23,8 @@ set(ECHO_INTERFACE "echo_app" CACHE STRING "The interface library the simulator 
 set(ECHO_FACES_LIBRARY "echo_np_faces" CACHE STRING "The library the firmware loads into the Now Playing faces window; it defines NOW_PLAYING_FACES")
 option(ECHO_TEST_SLOT_1_RESTORE "Test builds only: treat the firmware slots as 30 MiB, so a FiiO image goes into slot 1 alone" OFF)
 set(ECHO_APP_RAM_BUDGET_BYTES 131072 CACHE STRING "Static RAM budget for src/ on the device")
+set(ECHO_PRODUCT_NAME "EchoPod" CACHE STRING "The player's name to a computer over USB and on the USB DAC screen: ASCII, at most 16 characters")
+add_compile_definitions(ECHO_PRODUCT_NAME="${ECHO_PRODUCT_NAME}")
 set(ECHO_BOARD "echo-mini" CACHE STRING "Player to build for: echo-mini, neo, or neo-sim (the Neo's screen and wheel in the simulator)")
 set_property(CACHE ECHO_BOARD PROPERTY STRINGS echo-mini neo neo-sim)
 option(ECHO_NEO_BOOT_STAGES "Neo bring-up only: show white bands for each start-up stage" OFF)
