@@ -90,7 +90,7 @@ The Neo can be a USB sound card for a computer or phone, playing through its own
 
 1. Settings → USB mode → DAC. It takes effect the next time you plug in.
 2. Plug in the USB cable. The Neo shows "USB DAC". No driver is needed on Windows 10 and later, macOS, Linux or Android.
-3. On the computer, choose the new sound output. It's named **EchoPod**, after the engine NeoDial is built on.
+3. On the computer, choose **NeoDial** as the sound output.
 4. Start low. The DAC has its own volume, separate from music, starting at 30 of 50 and remembered for next time. The computer's volume works too.
 
 | Control | In DAC mode |
