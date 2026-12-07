@@ -2,15 +2,32 @@
 
 #include <stddef.h>
 
+#include "neodial/draw.h"
+
 enum {
     PLAYHEAD_WIDTH = 2,
     PLAYHEAD_REACH = 3,
     FIXED_BITS = 16,
     SMOOTH_BITS = 5,
-    SMOOTH_ONE = 1 << SMOOTH_BITS
+    SMOOTH_ONE = 1 << SMOOTH_BITS,
+    GLARE_SPAN = 256,
+    GLARE_START = 196,
+    GLARE_END = 268
 };
 
 #define SPREAD_MASK 0x07E0F81Fu
+
+typedef struct Column {
+    int top;
+    int height;
+    unsigned light;
+    uint32_t fx;
+    int glare_from;
+    int glare_to;
+    unsigned sheen;
+} Column;
+
+static const Color GLARE = COLOR_RGB(0xFF, 0xFF, 0xFF);
 
 static const Color PLACEHOLDER_COLORS[] = {
     COLOR_RGB(0xB9, 0x47, 0x2F), COLOR_RGB(0x2F, 0x4A, 0x5C), COLOR_RGB(0xD9, 0xB4, 0x4A),
@@ -68,26 +85,74 @@ static Color sample(const Image *image, uint32_t fx, uint32_t fy)
 
 void cover_draw_smooth(Canvas *canvas, CoverArt art, Point centre, int side)
 {
-    if (!art.present || side <= 1 || art.image.width < 2 || art.image.height < 2 ||
-        side <= art.image.width) {
+    if (!art.present || side <= art.image.width) {
         cover_draw(canvas, art, centre, side);
         return;
     }
-    Rect area = {centre.x - side / 2, centre.y - side / 2, side, side};
-    Rect visible = rect_intersection(canvas->clip, area);
-    if (rect_is_empty(visible)) {
+    int left = centre.x - side / 2;
+    int top = centre.y - side / 2;
+    cover_draw_quad_smooth(canvas, art.image, (Quad){left, side, top, side, top, side},
+                           (QuadLight){COLOR_LIGHT_FULL, COLOR_LIGHT_FULL}, 0);
+}
+
+static int along(int from, int to, int offset, int span)
+{
+    return from + (to - from) * offset / span;
+}
+
+static void draw_smooth_column(Canvas *canvas, const Image *image, int x, Column column)
+{
+    int first = column.top > canvas->clip.y ? column.top : canvas->clip.y;
+    int bottom = column.top + column.height;
+    int clip_bottom = canvas->clip.y + canvas->clip.height;
+    int last = bottom < clip_bottom ? bottom : clip_bottom;
+    if (first >= last) {
         return;
     }
-    uint32_t step_x = ((uint32_t)(art.image.width - 1) << FIXED_BITS) / (uint32_t)(side - 1);
-    uint32_t step_y = ((uint32_t)(art.image.height - 1) << FIXED_BITS) / (uint32_t)(side - 1);
-    for (int y = visible.y; y < visible.y + visible.height; y++) {
-        uint32_t fy = (uint32_t)(y - area.y) * step_y;
-        Color *row = canvas->pixels +
-                     (size_t)(y - canvas->bounds.y) * (size_t)canvas->bounds.width +
-                     (visible.x - canvas->bounds.x);
-        uint32_t fx = (uint32_t)(visible.x - area.x) * step_x;
-        for (int x = 0; x < visible.width; x++, fx += step_x) {
-            row[x] = sample(&art.image, fx, fy);
+    uint32_t step_y = ((uint32_t)(image->height - 1) << FIXED_BITS) / (uint32_t)(column.height - 1);
+    uint32_t fy = (uint32_t)(first - column.top) * step_y;
+    int stride = canvas->bounds.width;
+    Color *target = canvas->pixels + (size_t)(first - canvas->bounds.y) * (size_t)stride +
+                    (x - canvas->bounds.x);
+    for (int y = first; y < last; y++, fy += step_y, target += stride) {
+        Color color = sample(image, column.fx, fy);
+        if (column.light < COLOR_LIGHT_FULL) {
+            color = color_scale(color, column.light);
+        }
+        if (column.sheen != 0 && y >= column.glare_from && y < column.glare_to) {
+            unsigned left = (unsigned)(column.glare_to - y);
+            unsigned band = (unsigned)(column.glare_to - column.glare_from);
+            color = draw_fade(color, GLARE, (uint8_t)(column.sheen * left / band));
+        }
+        *target = color;
+    }
+}
+
+void cover_draw_quad_smooth(Canvas *canvas, Image image, Quad quad, QuadLight light, uint8_t sheen)
+{
+    if (quad.width < 2 || image.width < 2 || image.height < 2) {
+        image_draw_quad_lit(canvas, image, quad, light);
+        return;
+    }
+    int first = quad.left > canvas->clip.x ? quad.left : canvas->clip.x;
+    int right = quad.left + quad.width;
+    int clip_right = canvas->clip.x + canvas->clip.width;
+    int last = right < clip_right ? right : clip_right;
+    uint32_t step_x = ((uint32_t)(image.width - 1) << FIXED_BITS) / (uint32_t)(quad.width - 1);
+    for (int x = first; x < last; x++) {
+        int offset = x - quad.left;
+        Column column = {
+            .top = along(quad.left_top, quad.right_top, offset, quad.width),
+            .height = along(quad.left_height, quad.right_height, offset, quad.width),
+            .light = (unsigned)along(light.left, light.right, offset, quad.width),
+            .fx = (uint32_t)offset * step_x,
+            .sheen = sheen,
+        };
+        int across = offset * GLARE_SPAN / quad.width;
+        column.glare_from = column.top + (GLARE_START - across) * column.height / GLARE_SPAN;
+        column.glare_to = column.top + (GLARE_END - across) * column.height / GLARE_SPAN;
+        if (column.height > 1) {
+            draw_smooth_column(canvas, &image, x, column);
         }
     }
 }

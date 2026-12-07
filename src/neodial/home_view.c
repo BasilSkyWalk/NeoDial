@@ -98,8 +98,10 @@ static void shelf_strip(const Readout *readout, const HomeShelf *shelf)
 {
     uint32_t count = shelf->albums < HOME_STRIP_ALBUMS ? shelf->albums : HOME_STRIP_ALBUMS;
     int width = count > 0 ? 208 / (int)count : 0;
+    uint32_t marked =
+        count > 0 ? (uint32_t)((uint64_t)shelf->current * count / shelf->albums) : count;
     for (uint32_t index = 0; index < count && width > 0; index++) {
-        bool current = index == shelf->current;
+        bool current = index == marked;
         int height = current ? 28 : 18;
         Color color = shelf->strip[index];
         Rect bar = {16 + (int)index * width, 156 - height, width - 1, height};

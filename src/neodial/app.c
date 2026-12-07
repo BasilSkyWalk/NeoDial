@@ -381,10 +381,12 @@ static void refresh_strip(void)
 {
     BrowseQuery albums = browse_root_query(BROWSE_ALBUMS);
     uint32_t count = catalog_count(library(), albums);
-    for (uint32_t position = 0; position < count && position < HOME_STRIP_ALBUMS; position++) {
+    uint32_t shown = count < HOME_STRIP_ALBUMS ? count : HOME_STRIP_ALBUMS;
+    for (uint32_t bar = 0; bar < shown; bar++) {
         uint16_t album = 0;
+        uint32_t position = (uint32_t)((uint64_t)bar * count / shown);
         (void)catalog_index_at(library(), albums, position, &album);
-        app.view.shelf.strip[position] = album_color(album);
+        app.view.shelf.strip[bar] = album_color(album);
     }
 }
 
@@ -1093,13 +1095,17 @@ static void open_shelf_case(void)
 
 static void play_from_tracks(void)
 {
+    if (tracklist_on_back(&app.tracks)) {
+        pop_screen();
+        return;
+    }
     PlayerListStart start = {.source = app.tracks.query,
-                             .position = (uint32_t)app.tracks.list.selected,
+                             .position = tracklist_track_position(&app.tracks),
                              .seed = app.now_ms,
                              .in_order = true,
                              .shuffled = false};
     leave_radio();
-    if (app.tracks.list.count == 0 || !player_play_from(&app.player, start)) {
+    if (app.tracks.tracks == 0 || !player_play_from(&app.player, start)) {
         show_toast("Can't play this");
         return;
     }

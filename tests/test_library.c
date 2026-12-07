@@ -5,6 +5,7 @@
 #include "check.h"
 #include "library/library_builder.h"
 #include "neodial/library_menu.h"
+#include "neodial/tracklist.h"
 
 enum {
     BUILDER_MEMORY = 360 * 1024,
@@ -249,6 +250,44 @@ static void lists_in_their_own_order_have_no_letters(void)
     CHECK(!library_menu_lettered(&menu.levels[2]));
 }
 
+static TrackList first_album(void)
+{
+    build_library();
+    uint16_t album = 0;
+    CHECK(catalog_index_at(&library, browse_root_query(BROWSE_ALBUMS), 0, &album));
+    TrackList list;
+    tracklist_open_album(&list, &library, album);
+    return list;
+}
+
+static void an_album_opens_on_its_first_song_under_a_back_row(void)
+{
+    TrackList list = first_album();
+    CHECK_EQUAL((int)catalog_count(&library, list.query), list.tracks);
+    CHECK_EQUAL(list.tracks + 1, list.list.count);
+    CHECK(!tracklist_on_back(&list));
+    CHECK_EQUAL(0, tracklist_track_position(&list));
+    const TrackRow *row = &list.rows[list.list.selected - list.window_first];
+    CHECK(row->valid);
+    CHECK(strcmp(row->track.title + strlen(row->track.title) - 2, " 1") == 0);
+    CHECK(!list.rows[list.list.selected - 1 - list.window_first].valid);
+}
+
+static void turning_up_reaches_back_and_down_picks_later_songs(void)
+{
+    TrackList list = first_album();
+    pointer_list_turn(&list.list, -1);
+    CHECK(tracklist_on_back(&list));
+    pointer_list_turn(&list.list, -1);
+    CHECK(tracklist_on_back(&list));
+    pointer_list_turn(&list.list, 3);
+    CHECK(!tracklist_on_back(&list));
+    CHECK_EQUAL(2, tracklist_track_position(&list));
+    tracklist_prepare(&list, &library);
+    const TrackRow *row = &list.rows[list.list.selected - list.window_first];
+    CHECK(strcmp(row->track.title + strlen(row->track.title) - 2, " 3") == 0);
+}
+
 int main(void)
 {
     CHECK_RUN(the_menu_lists_every_way_in_with_counts,
@@ -256,5 +295,7 @@ int main(void)
               an_artist_leads_to_albums_then_songs_that_play, songs_play_from_the_one_picked,
               the_playing_song_is_marked, folders_skip_a_lone_top_folder_and_reach_files,
               playlists_open_their_songs, a_fast_spin_jumps_a_letter_at_a_time,
-              lists_in_their_own_order_have_no_letters);
+              lists_in_their_own_order_have_no_letters,
+              an_album_opens_on_its_first_song_under_a_back_row,
+              turning_up_reaches_back_and_down_picks_later_songs);
 }

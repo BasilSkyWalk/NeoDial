@@ -52,7 +52,7 @@ The sources are Library, Shelf, Playing (while something is loaded), Radio, Book
 
 ## Shelf
 
-Every album, A–Z, as a rack of CD cases. The album facing you is the selected one, with its title, artist and year under it. Turning slides the rack one album per click; spinning fast shows the first letter on the cover. OK opens the case and shows the album's songs. OK on a song plays the album from there.
+Every album, A–Z, as a rack of CD jewel cases. The album facing you is the selected one, with its title, artist and year under it; the albums either side show their spines. Turning slides the rack one album per click; spinning fast shows the first letter on the cover. OK opens the case and shows the album's songs. OK on a song plays the album from there. The list starts with "‹ Back" just above the first song: turn up to it and press OK to go back to the Shelf, on the same album.
 
 ## Library
 
