@@ -56,7 +56,7 @@ typedef struct HomeSettings {
 
 typedef struct HomeView {
     const Palette *palette;
-    char clock[8];
+    char clock[12];
     int battery_percent;
     HomePlaying playing;
     HomeShelf shelf;

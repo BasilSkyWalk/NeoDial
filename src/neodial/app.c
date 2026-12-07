@@ -34,6 +34,7 @@
 #include "neodial/bt_menu.h"
 #include "neodial/catalog.h"
 #include "neodial/chrome.h"
+#include "neodial/clock_setup.h"
 #include "neodial/cover.h"
 #include "neodial/dac_keys.h"
 #include "neodial/history_facts.h"
@@ -103,6 +104,7 @@ typedef enum ScreenKind {
     SCREEN_EPISODES,
     SCREEN_BLUETOOTH,
     SCREEN_BLUETOOTH_DEVICE,
+    SCREEN_CLOCK,
     SCREEN_SOURCE
 } ScreenKind;
 
@@ -188,6 +190,9 @@ typedef struct NeoDialApp {
     bool books_present;
     bool podcasts_present;
     RowList settings_list;
+    RowList clock_list;
+    ClockSetup clock_setup;
+    char clock_text[ROW_VALUE_BYTES];
     UsbChoice choice;
     StationEditor editor;
     RowList books_list;
@@ -381,19 +386,29 @@ static void refresh_library_totals(void)
     app.view.library = library_menu_totals(library());
 }
 
-static void refresh_clock_and_battery(void)
+static bool chip_time(WallCivil *civil)
 {
     HalTime time;
+    *civil = (WallCivil){.year = CLOCK_SETUP_UNSET_YEAR, .month = 1, .day = 1};
+    if (!hal_time_read(&time) || !time.valid) {
+        return false;
+    }
+    *civil = (WallCivil){time.year, time.month, time.day, time.hour, time.minute, time.second};
+    return true;
+}
+
+static void refresh_clock_and_battery(void)
+{
+    WallCivil civil;
+    bool set = chip_time(&civil);
+    bool twelve_hour = app.prefs.twelve_hour;
     StringBuilder clock = string_builder_make(app.view.clock, sizeof app.view.clock);
-    if (hal_time_read(&time) && time.valid) {
-        string_builder_append_char(&clock, (char)('0' + time.hour / 10));
-        string_builder_append_char(&clock, (char)('0' + time.hour % 10));
-        string_builder_append_char(&clock, ':');
-        string_builder_append_char(&clock, (char)('0' + time.minute / 10));
-        string_builder_append_char(&clock, (char)('0' + time.minute % 10));
+    if (set) {
+        clock_setup_time_text(&clock, civil.hour, civil.minute, twelve_hour);
     } else {
         string_builder_append(&clock, "--:--");
     }
+    clock_setup_summary(set ? &civil : NULL, twelve_hour, app.clock_text, sizeof app.clock_text);
     HalBattery battery = hal_power_battery();
     app.usb_power = battery.usb_power;
     app.view.battery_percent = battery.known ? battery.percent : -1;
@@ -602,6 +617,7 @@ static Setup setup_context(void)
                    .stations = &app.stations,
                    .sleep = &app.sleep,
                    .bluetooth = bluetooth_link_summary(&app.bluetooth),
+                   .clock = app.clock_text,
                    .battery_percent = app.view.battery_percent,
                    .now_ms = app.now_ms};
 }
@@ -700,12 +716,57 @@ static void bluetooth_device_ok(void)
     }
 }
 
+static void load_clock_setup(void)
+{
+    WallCivil civil;
+    (void)chip_time(&civil);
+    clock_setup_load(&app.clock_setup, &civil);
+    app.clock_setup.twelve_hour = app.prefs.twelve_hour;
+}
+
+static void clock_ok(void)
+{
+    ClockSetup *setup = &app.clock_setup;
+    int selected = app.clock_list.list.selected;
+    if (selected == 0) {
+        pop_screen();
+        return;
+    }
+    setup->field = selected - 1;
+    setup->editing = !setup->editing;
+    if (!setup->editing) {
+        int value = setup->values[setup->field];
+        WallCivil civil;
+        (void)chip_time(&civil);
+        clock_setup_load(setup, &civil);
+        setup->values[setup->field] = value;
+        clock_setup_turn(setup, 0);
+        clock_setup_store(setup, &civil);
+        if (setup->field == CLOCK_MINUTE) {
+            civil.second = 0;
+        }
+        Settings *settings = &app.settings.settings;
+        if (!clock_store_set(&app.clock, settings, &civil, settings->options[OPTION_TIME_ZONE],
+                             app.now_ms)) {
+            show_toast("Can't set the clock");
+        }
+        refresh_clock_and_battery();
+        row_list_turn(&app.clock_list, 1);
+    }
+    row_list_refresh(&app.clock_list);
+}
+
 static void settings_ok(void)
 {
     Setup setup = setup_context();
     switch (setup_press(&setup, app.settings_list.list.selected)) {
     case SETUP_OPEN_STATIONS:
         open_stations();
+        break;
+    case SETUP_OPEN_CLOCK:
+        app.clock_setup.editing = false;
+        row_list_open(&app.clock_list, CLOCK_SETUP_ROWS, 1, true);
+        push(SCREEN_CLOCK);
         break;
     case SETUP_OPEN_BLUETOOTH:
         open_bluetooth();
@@ -720,6 +781,7 @@ static void settings_ok(void)
     case SETUP_NOTHING:
         break;
     }
+    refresh_clock_and_battery();
     row_list_refresh(&app.settings_list);
 }
 
@@ -1387,6 +1449,17 @@ static void set_dimmed(bool dimmed)
     hal_display_set_brightness(dimmed ? SETTINGS_BRIGHTNESS_MIN : app.settings.settings.brightness);
 }
 
+static void follow_status(void)
+{
+    PlayerStatus status = playback();
+    ChromePlay play = !status.has_track                ? CHROME_STOPPED
+                      : status.state == PLAYER_PLAYING ? CHROME_PLAYING
+                                                       : CHROME_PAUSED;
+    if (chrome_set_status(!app.prefs.hide_battery_percent, play)) {
+        app.dirty = true;
+    }
+}
+
 static void set_display(bool on)
 {
     set_dimmed(false);
@@ -1518,6 +1591,14 @@ static void turn(InputAction action)
     case SCREEN_BLUETOOTH_DEVICE:
         row_list_turn(&app.bt_device_list, action.direction);
         return;
+    case SCREEN_CLOCK:
+        if (app.clock_setup.editing) {
+            clock_setup_turn(&app.clock_setup, action.direction);
+            row_list_refresh(&app.clock_list);
+        } else {
+            row_list_turn(&app.clock_list, action.direction);
+        }
+        return;
     case SCREEN_SOURCE:
         return;
     }
@@ -1574,6 +1655,9 @@ static void press_ok(void)
         return;
     case SCREEN_BLUETOOTH_DEVICE:
         bluetooth_device_ok();
+        return;
+    case SCREEN_CLOCK:
+        clock_ok();
         return;
     case SCREEN_SOURCE:
         return;
@@ -1701,6 +1785,10 @@ static void draw_list_screen(Canvas *canvas, ScreenKind screen)
         spoken_upper(label);
         look.hint = bt_device_hint(&app.bt_menu, app.bt_device_list.list.selected);
         rows = &app.bt_device_list;
+    } else if (screen == SCREEN_CLOCK) {
+        copy_text(label, sizeof label, "TIME AND DATE");
+        look.hint = clock_setup_hint(&app.clock_setup, app.clock_list.list.selected);
+        rows = &app.clock_list;
     } else if (screen == SCREEN_BOOKS) {
         count_label(label, sizeof label, "BOOKS", app.books.count, "");
         look.note = "PICKS UP WHERE YOU LEFT OFF";
@@ -1764,6 +1852,7 @@ static void draw_screen(Canvas *canvas, ScreenKind screen)
     case SCREEN_EPISODES:
     case SCREEN_BLUETOOTH:
     case SCREEN_BLUETOOTH_DEVICE:
+    case SCREEN_CLOCK:
         draw_list_screen(canvas, screen);
         return;
     case SCREEN_SOURCE:
@@ -1903,7 +1992,8 @@ static bool animating(void)
         &app.library_rows[0].list, &app.library_rows[1].list, &app.tracks.list,
         &app.settings_list.list,   &app.editor.list.list,     &app.editor.menu.list,
         &app.editor.pick.list,     &app.books_list.list,      &app.shows_list.list,
-        &app.episodes_list.list,   &app.bt_list.list,         &app.bt_device_list.list};
+        &app.episodes_list.list,   &app.bt_list.list,         &app.bt_device_list.list,
+        &app.clock_list.list};
     bool lists_moving = false;
     for (size_t index = 0; index < sizeof lists / sizeof lists[0]; index++) {
         lists_moving =
@@ -2246,6 +2336,13 @@ static void prepare_screen(ScreenKind screen)
     case SCREEN_BLUETOOTH_DEVICE:
         row_list_prepare(&app.bt_device_list, bt_device_row, &app.bt_menu);
         return;
+    case SCREEN_CLOCK:
+        if (!app.clock_setup.editing) {
+            load_clock_setup();
+            row_list_refresh(&app.clock_list);
+        }
+        row_list_prepare(&app.clock_list, clock_setup_row, &app.clock_setup);
+        return;
     case SCREEN_SOURCE:
         return;
     }
@@ -2276,6 +2373,7 @@ static void update_screens(uint32_t fraction)
     pointer_list_update(&app.episodes_list.list, fraction);
     pointer_list_update(&app.bt_list.list, fraction);
     pointer_list_update(&app.bt_device_list.list, fraction);
+    pointer_list_update(&app.clock_list.list, fraction);
 }
 
 static void follow_awake(void)
@@ -2579,6 +2677,7 @@ void app_step(void)
         rescan_library();
         app.dirty = true;
     }
+    follow_status();
     follow_awake();
     if (app.intro && (!app.display_on || app.now_ms - app.intro_started_ms >=
                                              INTRO_SPIN_MS + INTRO_PRESS_MS + INTRO_DROP_MS)) {

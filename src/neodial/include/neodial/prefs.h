@@ -18,6 +18,8 @@ typedef struct Prefs {
     PaletteKind palette;
 
     bool reduce_motion;
+    bool hide_battery_percent;
+    bool twelve_hour;
     uint32_t station_id;
     int32_t needle;
 } Prefs;

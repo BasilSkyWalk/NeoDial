@@ -1,5 +1,6 @@
 #pragma once
 
+#include <stdbool.h>
 #include <stdint.h>
 
 #include "core/string_builder.h"
@@ -12,6 +13,13 @@ enum {
     CHROME_VOLUME_MS = 1200
 };
 
+typedef enum ChromePlay {
+    CHROME_STOPPED,
+    CHROME_PLAYING,
+    CHROME_PAUSED
+} ChromePlay;
+
+bool chrome_set_status(bool percent, ChromePlay play);
 void chrome_status(Canvas *canvas, const Palette *palette, const char *label, int battery_percent);
 void chrome_clock_status(Canvas *canvas, const Palette *palette, const char *clock,
                          int battery_percent);

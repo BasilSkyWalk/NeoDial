@@ -209,7 +209,7 @@ Spines on the Shelf use each album's own colour (the main colour of its cover, c
 
 ### 6.3 Shared elements
 
-- **Status bar** (top 26 px): label left in small capitals, battery right. Home shows the time instead of a label.
+- **Status bar** (top 26 px): label left in small capitals, battery right. Home shows the time instead of a label. Left of the battery: its percentage (Settings, Battery %, on by default), then a play triangle or pause bars while a track is loaded.
 - **Pointer**: an orange triangle (12 × 7 px) or a 2.5 px orange needle. Lists use a 7 px orange triangle at the left edge, centred on the selected row band.
 - **Toast**: a pill in `selBg` with `selInk` text, centred near the top, 1.1 s.
 - **Volume overlay**: a pill near the bottom, "VOL" and a bar showing 0–50, 1.2 s after the last change. On Now Playing the volume shows on the arc instead.
@@ -300,7 +300,7 @@ Every way into the music, as plain lists in the same style as Settings (tall row
 
 ### 7.7 Settings
 
-- A fixed pointer list. Rows: **Radio stations** ("n of m on"), Equalizer, Sleep timer, Bluetooth, Battery (info only), then the engine's existing settings that still apply (screen timeout, Auto off, brightness, Reduce motion, palette, typeface if more than one ships, date & time, rescan, about).
+- A fixed pointer list. Rows: **Radio stations** ("n of m on"), Equalizer, Sleep timer, Bluetooth, Battery (info only), Battery % (the number in the status bar), then the engine's existing settings that still apply (screen timeout, Auto off, brightness, Reduce motion, palette, typeface if more than one ships, date & time, rescan, about). **Time and date** opens a list of Hour, Minute, Day, Month and Year under a Back row: OK takes hold of a field, the wheel changes it (wrapping, with the day kept inside the month), OK sets the clock chip and moves to the next field. **Clock** switches between 24-hour and 12-hour.
 - **OK** changes the value under the pointer, or opens its screen.
 - **Sleep timer** cycles Off → 15 → 30 → 60 min. When it ends, playback pauses and a toast says so.
 

@@ -10,11 +10,14 @@ static const char *const ROW_NAMES[SETUP_ROW_COUNT] = {
     [SETUP_SLEEP] = "Sleep timer",
     [SETUP_BLUETOOTH] = "Bluetooth",
     [SETUP_BATTERY] = "Battery",
+    [SETUP_BATTERY_PERCENT] = "Battery %",
     [SETUP_SCREEN_TIMEOUT] = "Screen timeout",
     [SETUP_AUTO_OFF] = "Auto off",
     [SETUP_USB_MODE] = "USB mode",
     [SETUP_USB_PROMPT] = "Ask when connected",
     [SETUP_BRIGHTNESS] = "Brightness",
+    [SETUP_CLOCK] = "Time and date",
+    [SETUP_HOUR_FORMAT] = "Clock",
     [SETUP_REDUCE_MOTION] = "Reduce motion",
     [SETUP_PALETTE] = "Palette",
     [SETUP_RESCAN] = "Rescan music",
@@ -121,6 +124,15 @@ static void value_text(const Setup *setup, int index, StringBuilder *builder)
         } else {
             string_builder_append(builder, "\xE2\x80\x94");
         }
+        return;
+    case SETUP_BATTERY_PERCENT:
+        string_builder_append(builder, setup->prefs->hide_battery_percent ? "Off" : "On");
+        return;
+    case SETUP_CLOCK:
+        string_builder_append(builder, setup->clock != NULL ? setup->clock : "");
+        return;
+    case SETUP_HOUR_FORMAT:
+        string_builder_append(builder, setup->prefs->twelve_hour ? "12-hour" : "24-hour");
         return;
     case SETUP_SCREEN_TIMEOUT:
         timeout_text(setup->settings->settings.screen_timeout, builder);
@@ -269,6 +281,16 @@ SetupResult setup_press(Setup *setup, int index)
         return SETUP_CHANGED;
     case SETUP_BRIGHTNESS:
         next_brightness(setup);
+        return SETUP_CHANGED;
+    case SETUP_BATTERY_PERCENT:
+        setup->prefs->hide_battery_percent = !setup->prefs->hide_battery_percent;
+        (void)prefs_save(setup->prefs);
+        return SETUP_CHANGED;
+    case SETUP_CLOCK:
+        return SETUP_OPEN_CLOCK;
+    case SETUP_HOUR_FORMAT:
+        setup->prefs->twelve_hour = !setup->prefs->twelve_hour;
+        (void)prefs_save(setup->prefs);
         return SETUP_CHANGED;
     case SETUP_REDUCE_MOTION:
         setup->prefs->reduce_motion = !setup->prefs->reduce_motion;

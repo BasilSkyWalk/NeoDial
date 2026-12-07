@@ -11,6 +11,12 @@
 enum {
     SCREEN_WIDTH = HAL_DISPLAY_SHORT_SIDE,
     STATUS_BASELINE = 18,
+    STATUS_LEFT = 12,
+    STATUS_GAP = 8,
+    BATTERY_LEFT = 206,
+    PERCENT_RIGHT = 201,
+    PLAY_MID = 13,
+    PLAY_WIDTH = 14,
     TOAST_TOP = 30,
     TOAST_HEIGHT = 24,
     TOAST_PADDING = 14,
@@ -33,9 +39,40 @@ const char CHROME_PRODUCT_NAME[] = "NeoDial";
 static const char HOLD_FOR_HOME[] = "HOLD OK FOR HOME";
 static const char NOT_BUILT[] = "Not built yet";
 
-static void battery(Canvas *canvas, const Palette *palette, int percent)
+static struct {
+    bool percent;
+    ChromePlay play;
+} status;
+
+bool chrome_set_status(bool percent, ChromePlay play)
+{
+    bool changed = status.percent != percent || status.play != play;
+    status.percent = percent;
+    status.play = play;
+    return changed;
+}
+
+static int battery(Canvas *canvas, const Palette *palette, int percent)
 {
     Color ink = palette->ink;
+    int left = BATTERY_LEFT;
+    if (status.percent && percent >= 0) {
+        char text[8];
+        StringBuilder builder = string_builder_make(text, sizeof text);
+        string_builder_append_unsigned(&builder, (uint32_t)percent);
+        string_builder_append_char(&builder, '%');
+        DrawText style = {.font = &FONT_NEODIAL_REGULAR_11, .color = ink, .align = DRAW_RIGHT};
+        draw_text(canvas, style, (Point){PERCENT_RIGHT, STATUS_BASELINE}, text);
+        left = PERCENT_RIGHT - text_width(&FONT_NEODIAL_REGULAR_11, text);
+    }
+    if (status.play == CHROME_PLAYING) {
+        draw_pointer_right(canvas, (Point){left - 6, PLAY_MID}, 4, ink);
+        left -= PLAY_WIDTH;
+    } else if (status.play == CHROME_PAUSED) {
+        canvas_fill_rect(canvas, (Rect){left - 12, PLAY_MID - 4, 2, 9}, ink);
+        canvas_fill_rect(canvas, (Rect){left - 8, PLAY_MID - 4, 2, 9}, ink);
+        left -= PLAY_WIDTH;
+    }
     canvas_fill_rect(canvas, (Rect){206, 9, 19, 1}, ink);
     canvas_fill_rect(canvas, (Rect){206, 17, 19, 1}, ink);
     canvas_fill_rect(canvas, (Rect){206, 9, 1, 9}, ink);
@@ -43,21 +80,24 @@ static void battery(Canvas *canvas, const Palette *palette, int percent)
     canvas_fill_rect(canvas, (Rect){225, 12, 2, 3}, ink);
     int fill = percent < 0 ? 15 : percent * 15 / 100;
     canvas_fill_rect(canvas, (Rect){208, 11, fill, 5}, ink);
+    return left;
 }
 
 void chrome_status(Canvas *canvas, const Palette *palette, const char *label, int battery_percent)
 {
-    DrawText style = {.font = &FONT_NEODIAL_REGULAR_11, .color = palette->mute, .max_width = 182};
-    draw_text(canvas, style, (Point){12, STATUS_BASELINE}, label);
-    battery(canvas, palette, battery_percent);
+    int left = battery(canvas, palette, battery_percent);
+    DrawText style = {.font = &FONT_NEODIAL_REGULAR_11,
+                      .color = palette->mute,
+                      .max_width = left - STATUS_LEFT - STATUS_GAP};
+    draw_text(canvas, style, (Point){STATUS_LEFT, STATUS_BASELINE}, label);
 }
 
 void chrome_clock_status(Canvas *canvas, const Palette *palette, const char *clock,
                          int battery_percent)
 {
     DrawText style = {.font = &FONT_NEODIAL_REGULAR_11, .color = palette->ink};
-    draw_text(canvas, style, (Point){12, STATUS_BASELINE}, clock);
-    battery(canvas, palette, battery_percent);
+    draw_text(canvas, style, (Point){STATUS_LEFT, STATUS_BASELINE}, clock);
+    (void)battery(canvas, palette, battery_percent);
 }
 
 void chrome_toast(Canvas *canvas, const Palette *palette, const char *text)
