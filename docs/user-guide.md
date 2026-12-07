@@ -118,7 +118,6 @@ It plays 16 or 24-bit at 44.1 or 48 kHz; set the computer to 48 kHz if it offers
 | Radio stations | Show, hide, move and add stations |
 | Equalizer | Presets: Off, Retro, Bass, Heavy, Pop, Jazz, Unique, Custom |
 | Sleep timer | Off, 15, 30 or 60 minutes, then pause |
-| Wheel clicks | Audible or Silent ticks when turning |
 | Bluetooth | Headphones |
 | Battery | Charge level |
 | Screen timeout | How long before the screen goes off; it dims 5 seconds before |

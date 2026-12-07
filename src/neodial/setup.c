@@ -8,7 +8,6 @@ static const char *const ROW_NAMES[SETUP_ROW_COUNT] = {
     [SETUP_STATIONS] = "Radio stations",
     [SETUP_EQUALIZER] = "Equalizer",
     [SETUP_SLEEP] = "Sleep timer",
-    [SETUP_CLICKS] = "Wheel clicks",
     [SETUP_BLUETOOTH] = "Bluetooth",
     [SETUP_BATTERY] = "Battery",
     [SETUP_SCREEN_TIMEOUT] = "Screen timeout",
@@ -112,9 +111,6 @@ static void value_text(const Setup *setup, int index, StringBuilder *builder)
         string_builder_append(builder, sleep);
         return;
     }
-    case SETUP_CLICKS:
-        string_builder_append(builder, setup->prefs->wheel_clicks ? "Audible" : "Silent");
-        return;
     case SETUP_BLUETOOTH:
         string_builder_append(builder, setup->bluetooth != NULL ? setup->bluetooth : "");
         return;
@@ -252,10 +248,6 @@ SetupResult setup_press(Setup *setup, int index)
         return SETUP_CHANGED;
     case SETUP_SLEEP:
         next_sleep(setup);
-        return SETUP_CHANGED;
-    case SETUP_CLICKS:
-        setup->prefs->wheel_clicks = !setup->prefs->wheel_clicks;
-        (void)prefs_save(setup->prefs);
         return SETUP_CHANGED;
     case SETUP_BLUETOOTH:
         return SETUP_OPEN_BLUETOOTH;

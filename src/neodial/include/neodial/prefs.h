@@ -16,7 +16,7 @@ extern const char PREFS_PATH[];
 
 typedef struct Prefs {
     PaletteKind palette;
-    bool wheel_clicks;
+
     bool reduce_motion;
     uint32_t station_id;
     int32_t needle;

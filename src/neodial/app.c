@@ -81,7 +81,6 @@ enum {
     QUEUE_COUNT_MOST = 99,
     VOLUME_FAST_STEPS = 3,
     WINDOW_STALE = -1000,
-    CLICK_LEVEL = 18000,
     STATIC_WHILE_TUNING = BAND_STATIC_MOST / 3,
     NO_ALBUM = -1
 };
@@ -1638,9 +1637,6 @@ static void read_input(void)
         awake_touch(&app.awake, app.now_ms);
         set_dimmed(false);
         app.dirty = true;
-        if (app.display_on && action.kind == INPUT_TURN && app.prefs.wheel_clicks) {
-            hal_audio_click(CLICK_LEVEL);
-        }
         if (turn_is_volume(action)) {
             volume_step(action.direction * (action.fast ? VOLUME_FAST_STEPS : 1));
         } else if (act_on_side(action)) {
