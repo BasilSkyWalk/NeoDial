@@ -29,7 +29,7 @@ NeoDial is unofficial: it isn't made, endorsed or supported by Fosi Audio. Fosi 
 
 ## Installing
 
-1. **Back up your stock firmware first** ([how](docs/going-back-to-stock.md)). Fosi doesn't publish a firmware download for the Neo, so this backup is the only way back.
+1. **Back up your stock firmware first** ([how](docs/going-back-to-stock.md)). Each release also carries Fosi Audio's official stock firmware for emergencies, but your own backup is the exact firmware your player came with and works from any computer.
 2. Download `DP3_Vnnn.IMG` from the latest release.
 3. Connect the Neo over USB and copy the file to the top level of its internal storage (not the microSD card).
 4. Eject, unplug, and switch the Neo off and on. The stock firmware installs it and NeoDial starts.

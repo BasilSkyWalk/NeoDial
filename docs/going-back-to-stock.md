@@ -1,11 +1,13 @@
 # Going back to the stock firmware
 
-Fosi doesn't publish a firmware download for the DAP Neo, and NeoDial never installs a stock image through its own updater. So the way back to stock is through the Neo's **recovery mode**, which the chip itself provides: a computer can read and write the firmware directly over USB.
+NeoDial never installs a stock image through its own updater. The way back to stock is through the Neo's **recovery mode**, which the chip itself provides: a computer can read and write the firmware directly over USB.
 
-The plan is:
+There are two ways to do it:
 
-1. **Before installing NeoDial**, save a backup of the stock firmware from your own player.
-2. **To go back**, write that backup to the player.
+- **Your own backup** (Windows, macOS, Linux). Before installing NeoDial, save the stock firmware from your own player. To go back, write that backup to the player. Steps 1 to 4 below.
+- **Fosi Audio's official stock firmware** (Windows). Fosi Audio has allowed NeoDial to pass on their recovery package, and every release from 1.2.0 carries it. See [Fosi Audio's official stock firmware](#fosi-audios-official-stock-firmware).
+
+Take your own backup even though Fosi's package exists: it's the exact firmware your player came with, and it works from any computer.
 
 The same steps also rescue a player that won't start: write your backup, or a NeoDial slot image, the same way.
 
@@ -79,6 +81,30 @@ Then leave recovery mode with `./rkdeveloptool rd`. If the screen stays black, h
 5. `./rkdeveloptool rd`. The stock firmware starts. If the screen stays black, hold Power for a few seconds.
 
 NeoDial's files on the microSD card (the hidden `.echo` folder) are left behind; delete them if you like.
+
+## Fosi Audio's official stock firmware
+
+Each NeoDial release from 1.2.0 includes `Fosi-DAP-Neo-official-stock-firmware-V162.rar`. It is **the official Fosi Audio firmware and flashing tool**, exactly as Fosi Audio supplied it, passed on with their permission. It is not part of NeoDial and NeoDial's licence doesn't cover it.
+
+**Use it only in an emergency**: to recover a player that won't start, or to go back to stock because something went wrong. It isn't a firmware update.
+
+The package is for Windows. It holds:
+
+- `Firmware\FirmwareV162.img`, the stock firmware.
+- `RKDevelopTool.exe`, the chip maker's tool that writes it.
+- `usb_driver`, the driver the tool needs.
+- `RKDevelopToolQuickStartGuide.docx`, Fosi's instructions with pictures.
+
+Follow Fosi's guide. In short:
+
+1. If the player still starts, delete every `DP3_Vnnn.IMG` from its internal storage first, as in step 4 above.
+2. Install the driver from `usb_driver` for your version of Windows. Fosi's guide says Windows 10 and 11 need driver signature enforcement turned off for this.
+3. Open `RKDevelopTool.exe` and choose `FirmwareV162.img`.
+4. Switch the Neo off, hold **Vol +**, and plug it in. Let go when the tool reports a loader device. The screen stays black.
+5. Click Upgrade and wait for it to finish.
+6. If the Neo doesn't restart, unplug it and press the reset button between the USB-C port and the headphone jack with a pin, then switch it on.
+
+This is Fosi's own method, and it's separate from the `rkdeveloptool` steps above. It uses a different Windows driver for the same recovery-mode device, so a computer set up with Zadig for `rkdeveloptool` needs Fosi's driver installed before their tool will see the player.
 
 ## Writing NeoDial directly
 
