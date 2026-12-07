@@ -26,6 +26,7 @@ typedef struct TrackList {
     char title[CATALOG_TEXT_BYTES];
     char detail[CATALOG_TEXT_BYTES];
     char summary[48];
+    int tracks;
     PointerList list;
     int window_first;
     TrackRow rows[TRACKLIST_WINDOW];
@@ -41,4 +42,6 @@ typedef struct TrackListLook {
 BrowseQuery tracklist_album_query(uint16_t album);
 void tracklist_open_album(TrackList *list, const Library *library, uint16_t album);
 void tracklist_prepare(TrackList *list, const Library *library);
+bool tracklist_on_back(const TrackList *list);
+uint32_t tracklist_track_position(const TrackList *list);
 void tracklist_draw(Canvas *canvas, const TrackList *list, TrackListLook look);

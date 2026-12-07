@@ -6,6 +6,7 @@
 #include "neodial/draw.h"
 #include "neodial/fonts.h"
 #include "neodial/motion.h"
+#include "neodial/shelf.h"
 #include "radio/band.h"
 
 enum {
@@ -94,19 +95,6 @@ static void playing_readout(const Readout *readout)
     text(readout, small, (Point){100, 140}, playing->format);
 }
 
-static void shelf_strip(const Readout *readout, const HomeShelf *shelf)
-{
-    uint32_t count = shelf->albums < HOME_STRIP_ALBUMS ? shelf->albums : HOME_STRIP_ALBUMS;
-    int width = count > 0 ? 208 / (int)count : 0;
-    for (uint32_t index = 0; index < count && width > 0; index++) {
-        bool current = index == shelf->current;
-        int height = current ? 28 : 18;
-        Color color = shelf->strip[index];
-        Rect bar = {16 + (int)index * width, 156 - height, width - 1, height};
-        canvas_fill_rect(readout->canvas, bar, faded(readout, color));
-    }
-}
-
 static void shelf_readout(const Readout *readout)
 {
     const HomeShelf *shelf = &readout->view->shelf;
@@ -122,12 +110,13 @@ static void shelf_readout(const Readout *readout)
         text(readout, empty, (Point){16, 90}, "No albums on the card yet");
         return;
     }
-    cover(readout, shelf->art, (Point){46, 90}, 46);
-    DrawText title = {.font = &FONT_NEODIAL_MEDIUM_15, .color = palette->ink, .max_width = 136};
-    text(readout, title, (Point){88, 84}, shelf->title);
-    DrawText detail = {.font = &FONT_NEODIAL_REGULAR_12, .color = palette->mute, .max_width = 136};
-    text(readout, detail, (Point){88, 101}, shelf->detail);
-    shelf_strip(readout, shelf);
+    if (readout->alpha >= 128) {
+        shelf_draw_small_case(readout->canvas, shelf->art, (Rect){26, 70, 56, 56}, palette);
+    }
+    DrawText title = {.font = &FONT_NEODIAL_MEDIUM_15, .color = palette->ink, .max_width = 128};
+    text(readout, title, (Point){96, 94}, shelf->title);
+    DrawText detail = {.font = &FONT_NEODIAL_REGULAR_12, .color = palette->mute, .max_width = 128};
+    text(readout, detail, (Point){96, 111}, shelf->detail);
 }
 
 static void settings_row(const Readout *readout, int row, const char *key, const char *value)
@@ -273,11 +262,7 @@ static void plain_readout(const Readout *readout, HomeSource source)
 {
     char heading[24];
     StringBuilder builder = string_builder_make(heading, sizeof heading);
-    for (const char *letter = home_source_name(source); *letter != '\0'; letter++) {
-        char value = *letter;
-        string_builder_append_char(&builder,
-                                   value >= 'a' && value <= 'z' ? (char)(value - 32) : value);
-    }
+    chrome_append_upper(&builder, home_source_name(source));
     label(readout, heading);
     DrawText note = {.font = &FONT_NEODIAL_REGULAR_12, .color = readout->view->palette->mute};
     text(readout, note, (Point){16, 90}, "Coming in a later update");

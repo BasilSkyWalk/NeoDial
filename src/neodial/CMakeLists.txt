@@ -21,6 +21,7 @@ add_library(neodial_app STATIC
     catalog.c
     dial.c
     chrome.c
+    clock_setup.c
     cover.c
     dac_keys.c
     draw.c

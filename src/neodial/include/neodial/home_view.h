@@ -11,8 +11,7 @@
 #include "neodial/tuner.h"
 
 enum {
-    HOME_TEXT_BYTES = 64,
-    HOME_STRIP_ALBUMS = 104
+    HOME_TEXT_BYTES = 64
 };
 
 typedef struct HomePlaying {
@@ -27,10 +26,8 @@ typedef struct HomePlaying {
 
 typedef struct HomeShelf {
     uint32_t albums;
-    uint32_t current;
     char title[HOME_TEXT_BYTES];
     char detail[HOME_TEXT_BYTES];
-    Color strip[HOME_STRIP_ALBUMS];
     CoverArt art;
 } HomeShelf;
 
@@ -59,7 +56,7 @@ typedef struct HomeSettings {
 
 typedef struct HomeView {
     const Palette *palette;
-    char clock[8];
+    char clock[12];
     int battery_percent;
     HomePlaying playing;
     HomeShelf shelf;

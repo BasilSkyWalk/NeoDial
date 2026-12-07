@@ -50,9 +50,11 @@ Home is a dial of sources. Turning moves the scale: one click nudges it, a secon
 
 The sources are Library, Shelf, Playing (while something is loaded), Radio, Books and Podcasts (when the card has some), and Settings.
 
+The bar along the top of every screen shows the battery, with its percentage beside it, and a play or pause mark while a song is loaded. Home shows the time on the left.
+
 ## Shelf
 
-Every album, A–Z, as a rack of CD cases. The album facing you is the selected one, with its title, artist and year under it. Turning slides the rack one album per click; spinning fast shows the first letter on the cover. OK opens the case and shows the album's songs. OK on a song plays the album from there.
+Every album, A–Z, as a rack of CD jewel cases. The album facing you is the selected one, with its title, artist and year under it; the albums either side show their spines. Turning slides the rack one album per click; spinning fast shows the first letter on the cover. OK opens the case: the lid swings open beside the disc, then the album's songs appear. OK on a song plays the album from there. The list starts with "‹ Back" just above the first song: turn up to it and press OK to go back to the Shelf, on the same album.
 
 ## Library
 
@@ -116,15 +118,18 @@ It plays 16 or 24-bit at 44.1 or 48 kHz; set the computer to 48 kHz if it offers
 | Setting | What it does |
 |---|---|
 | Radio stations | Show, hide, move and add stations |
-| Equalizer | Presets: Off, Retro, Bass, Heavy, Pop, Jazz, Unique, Custom |
+| Equalizer | Presets: Off, Retro, Bass, Heavy, Pop, Jazz, Unique. Also through Bluetooth; not in USB DAC mode |
 | Sleep timer | Off, 15, 30 or 60 minutes, then pause |
 | Bluetooth | Headphones |
 | Battery | Charge level |
+| Battery % | On: the percentage shows beside the battery at the top of every screen |
 | Screen timeout | How long before the screen goes off; it dims 5 seconds before |
 | Auto off | Switches off after a while with nothing playing (never while playing or charging) |
 | USB mode | Storage or DAC: what plugging into a computer does, or the choice marked when it asks |
 | Ask when connected | On: choose Storage, DAC or Charge only each time you plug in. Off: always use USB mode |
 | Brightness | Screen brightness |
+| Time and date | Opens the hour, minute, day, month and year. Press OK on one, turn to change it, press OK to set it. Syncing from a computer also sets the time |
+| Clock | 24-hour or 12-hour time |
 | Reduce motion | No sliding or easing |
 | Palette | Auto, Paper (light) or Ink (dark) |
 | Rescan music | Scans the card again after you change the music |

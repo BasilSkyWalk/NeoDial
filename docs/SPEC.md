@@ -209,7 +209,7 @@ Spines on the Shelf use each album's own colour (the main colour of its cover, c
 
 ### 6.3 Shared elements
 
-- **Status bar** (top 26 px): label left in small capitals, battery right. Home shows the time instead of a label.
+- **Status bar** (top 26 px): label left in small capitals, battery right. Home shows the time instead of a label. Left of the battery: its percentage (Settings, Battery %, on by default), then a play triangle or pause bars while a track is loaded.
 - **Pointer**: an orange triangle (12 × 7 px) or a 2.5 px orange needle. Lists use a 7 px orange triangle at the left edge, centred on the selected row band.
 - **Toast**: a pill in `selBg` with `selInk` text, centred near the top, 1.1 s.
 - **Volume overlay**: a pill near the bottom, "VOL" and a bar showing 0–50, 1.2 s after the last change. On Now Playing the volume shows on the arc instead.
@@ -236,7 +236,7 @@ Home is the root. Every other screen is pushed from Home or from a screen above 
   |---|---|
   | Playing | Square cover, title, artist · album, elapsed / length, format. Label: NOW PLAYING, NOW PLAYING · station name, or PAUSED. |
   | Radio | RADIO · ON AIR or TUNING, the station name large, the song on air and its artist, a small band with the needle and neighbouring station names. |
-  | Shelf | The album where you left the Shelf, with its cover, play count and last played, and a strip of every album's colour with the current one taller. |
+  | Shelf | The album where you left the Shelf: its cover in a small jewel case, with its title, artist and year beside it. |
   | Library | LIBRARY, the number of songs, artists, albums and playlists, and PLUS GENRES AND FOLDERS. |
   | Books / Podcasts | What's in progress and how far, or new episodes. |
   | Settings | Bluetooth, Equalizer, Sleep timer (counting down when set) and Battery. |
@@ -267,12 +267,12 @@ Specified in `docs/now-playing.md`: a plain resting screen with a 174 px square 
 ### 7.4 Shelf
 
 - All albums, A–Z, as a **CD rack** seen from the front. Status label "SHELF · A–Z · N ALBUMS".
-- **Centre case**: the selected album's cover, 174 px square (the same size as Now Playing), facing the viewer at x 33–207 with its vertical centre at y 120, with a dark plastic hinge on its left. At rest the cover is drawn with smooth scaling.
-- **The rest of the rack**: the albums either side stand turned away, showing their spine (15 px, in the album colour, lifted so it never reads as black) and an 8 px sliver of the cover. Spines face outward, the cover sliver faces the centre, and the far edge is shorter than the near one. Each step away moves 23 px further out and shrinks 8 px. About two albums show on each side.
-- **Turning**: each click moves the whole rack one album. The case leaving the centre turns away as it slides out, and the next one turns to face you. On Ink, covers get a short reflection under them.
+- **Centre case**: a jewel case, 160 px square, facing the viewer at x 46–206 with its vertical centre at y 120. The cover sits 5 px inside a clear plastic frame (the background lifted toward white, with a darker 1 px outline), and a soft glare streak crosses it diagonally. On its left is the hinge, 12 px of the black tray (`#161618`) with a bright outer edge, a soft shine and a clear knuckle at the top and bottom, flush with the case. Covers are drawn with smooth scaling at rest and while turning.
+- **The rest of the rack**: the albums either side show only their spine, as on a real shelf: 16 px in the album colour (lifted so it never reads as black) with 3 px black tray ends. There is a 6 px gap between the hinge and the first spine and 8 px between spines (each step moves 24 px and shrinks 8 px). About one and a half albums show on each side.
+- **Turning**: each click moves the whole rack one album. The case leaving the centre turns away into a spine as it slides out, and the next one turns to face you; the glare fades as a case turns. On Ink, covers get a short reflection under them.
 - Under the rack: title (15 px), "artist · year" (12 px, `mute`) and "N OF M" (11 px). Nothing else, so the covers get the attention.
 - **Fast spin** shows a letter tab: a 30 px `acc` circle on the cover's top-left corner with the selected album's first letter (# for titles that don't start with a letter). It disappears 700 ms after the last fast click.
-- **OK opens the case**: the front cover swings open on its hinge toward the viewer (340 ms), showing a silver disc in a black tray, then the album's track list slides in. Reduce motion skips the animation. The wheel does nothing while the case opens.
+- **OK opens the case**: the lid, frame and cover together, swings open on its hinge toward the viewer and on round to 115°, while the case slides 34 px right so the whole lid stays on screen (560 ms, eased). The open lid shows the inside of the booklet: a paper page tinted with the album's colour, a heading and four lines, inside the plastic frame, with the hinge between it and the tray. The tray shows a silver disc on black and slides over the spines to its right; the lid covers the spines to its left. Then the album's track list slides in. Reduce motion skips the animation. The wheel does nothing while the case opens.
 - **Smoothness**: the rack draws from small 56 px covers while it moves; the full 112 px cover loads only once the wheel rests, and at most one small cover loads per click.
 - Home remembers where you left the Shelf.
 
@@ -281,6 +281,7 @@ Specified in `docs/now-playing.md`: a plain resting screen with a 174 px square 
 - **Header**: square cover, title, "artist · year" (or "Playlist · in your order"), and "n TRACKS · m MIN · format".
 - **Rows**: track number, **song title first**, length on the right. An orange dot marks the one playing. Fixed pointer band at y 150.
 - **Order**: albums in disc then track number from the tags. Never shuffled, never by file name unless the tags are missing.
+- **Back**: the list starts with a "‹ Back" row and opens with the pointer on the first track under it. OK on Back returns to the Shelf on the same album; the hint then reads "OK GOES BACK · HOLD OK FOR HOME". The status label and the summary count tracks, not the Back row.
 - **OK** plays from the track under the pointer, opening Now Playing.
 
 ### 7.6 Library
@@ -299,7 +300,7 @@ Every way into the music, as plain lists in the same style as Settings (tall row
 
 ### 7.7 Settings
 
-- A fixed pointer list. Rows: **Radio stations** ("n of m on"), Equalizer, Sleep timer, Bluetooth, Battery (info only), then the engine's existing settings that still apply (screen timeout, Auto off, brightness, Reduce motion, palette, typeface if more than one ships, date & time, rescan, about).
+- A fixed pointer list. Rows: **Radio stations** ("n of m on"), Equalizer, Sleep timer, Bluetooth, Battery (info only), Battery % (the number in the status bar), then the engine's existing settings that still apply (screen timeout, Auto off, brightness, Reduce motion, palette, typeface if more than one ships, date & time, rescan, about). **Time and date** opens a list of Hour, Minute, Day, Month and Year under a Back row: OK takes hold of a field, the wheel changes it (wrapping, with the day kept inside the month), OK sets the clock chip and moves to the next field. **Clock** switches between 24-hour and 12-hour.
 - **OK** changes the value under the pointer, or opens its screen.
 - **Sleep timer** cycles Off → 15 → 30 → 60 min. When it ends, playback pauses and a toast says so.
 

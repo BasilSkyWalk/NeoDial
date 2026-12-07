@@ -2,6 +2,7 @@
 
 #include "core/string_builder.h"
 #include "library/library_browse.h"
+#include "neodial/chrome.h"
 
 enum {
     BACK_ROW = 0,
@@ -439,12 +440,7 @@ void station_editor_label(const StationEditor *editor, EditorPage page, char *bu
         return;
     case EDITOR_ACTIONS:
         string_builder_append(&label, "STATION \xC2\xB7 ");
-        for (const char *letter = editor->stations->list[editor->chosen].name; *letter != '\0';
-             letter++) {
-            char value = *letter;
-            string_builder_append_char(&label,
-                                       value >= 'a' && value <= 'z' ? (char)(value - 32) : value);
-        }
+        chrome_append_upper(&label, editor->stations->list[editor->chosen].name);
         return;
     case EDITOR_KINDS:
         string_builder_append(&label, "ADD A STATION");

@@ -15,11 +15,14 @@ typedef enum SetupRow {
     SETUP_SLEEP,
     SETUP_BLUETOOTH,
     SETUP_BATTERY,
+    SETUP_BATTERY_PERCENT,
     SETUP_SCREEN_TIMEOUT,
     SETUP_AUTO_OFF,
     SETUP_USB_MODE,
     SETUP_USB_PROMPT,
     SETUP_BRIGHTNESS,
+    SETUP_CLOCK,
+    SETUP_HOUR_FORMAT,
     SETUP_REDUCE_MOTION,
     SETUP_PALETTE,
     SETUP_RESCAN,
@@ -32,6 +35,7 @@ typedef enum SetupResult {
     SETUP_CHANGED,
     SETUP_OPEN_STATIONS,
     SETUP_OPEN_BLUETOOTH,
+    SETUP_OPEN_CLOCK,
     SETUP_RESCAN_NOW,
     SETUP_LOOK_CHANGED
 } SetupResult;
@@ -53,6 +57,7 @@ typedef struct Setup {
     const Stations *stations;
     SleepTimer *sleep;
     const char *bluetooth;
+    const char *clock;
     int battery_percent;
     uint32_t now_ms;
 } Setup;

@@ -13,8 +13,11 @@ enum {
     BAND_HEIGHT = 36,
     PITCH = 38,
     LIST_TOP = 108,
-    LIST_BOTTOM = 292
+    LIST_BOTTOM = 292,
+    BACK_ROWS = 1
 };
+
+static const char BACK[] = "\xE2\x80\xB9 Back";
 
 BrowseQuery tracklist_album_query(uint16_t album)
 {
@@ -41,7 +44,7 @@ static uint32_t tracklist_minutes(const Library *library, BrowseQuery query, uin
 
 static void summarise(TrackList *list, const Library *library)
 {
-    uint32_t count = (uint32_t)list->list.count;
+    uint32_t count = (uint32_t)list->tracks;
     StringBuilder builder = string_builder_make(list->summary, sizeof list->summary);
     string_builder_append_unsigned(&builder, count);
     string_builder_append(&builder, count == 1 ? " TRACK \xC2\xB7 " : " TRACKS \xC2\xB7 ");
@@ -52,7 +55,8 @@ static void summarise(TrackList *list, const Library *library)
 static void open_query(TrackList *list, const Library *library, BrowseQuery query)
 {
     list->query = query;
-    pointer_list_init(&list->list, (int)catalog_count(library, query), 0);
+    list->tracks = (int)catalog_count(library, query);
+    pointer_list_init(&list->list, list->tracks + BACK_ROWS, list->tracks > 0 ? BACK_ROWS : 0);
     list->window_first = -TRACKLIST_WINDOW;
     summarise(list, library);
     tracklist_prepare(list, library);
@@ -85,11 +89,21 @@ void tracklist_prepare(TrackList *list, const Library *library)
     for (int slot = 0; slot < TRACKLIST_WINDOW; slot++) {
         TrackRow *row = &list->rows[slot];
         uint16_t track = 0;
-        int position = first + slot;
-        row->valid = position >= 0 && position < list->list.count &&
+        int position = first + slot - BACK_ROWS;
+        row->valid = position >= 0 && position < list->tracks &&
                      catalog_index_at(library, list->query, (uint32_t)position, &track) &&
                      catalog_track(library, track, &row->track);
     }
+}
+
+bool tracklist_on_back(const TrackList *list)
+{
+    return list->list.selected < BACK_ROWS;
+}
+
+uint32_t tracklist_track_position(const TrackList *list)
+{
+    return (uint32_t)(list->list.selected - BACK_ROWS);
 }
 
 static void number_text(char *text, int number)
@@ -104,24 +118,29 @@ static void number_text(char *text, int number)
 static void draw_row(Canvas *canvas, const TrackList *list, int index, TrackListLook look)
 {
     int slot = index - list->window_first;
-    if (slot < 0 || slot >= TRACKLIST_WINDOW || !list->rows[slot].valid) {
+    bool back = index == 0;
+    if (!back && !list->rows[slot].valid) {
         return;
     }
-    const CatalogTrack *track = &list->rows[slot].track;
     const Palette *palette = look.palette;
     int32_t distance = pointer_list_offset(&list->list, index);
     int top = BAND_Y + (int)(distance * PITCH / MOTION_ONE);
     bool on = distance > -500 && distance < 500;
+    DrawText title = {.font = &FONT_INTER_REGULAR_12,
+                      .color = on ? palette->sel_ink : palette->ink,
+                      .max_width = 138};
+    if (back) {
+        draw_text(canvas, title, (Point){40, top + 23}, BACK);
+        return;
+    }
+    const CatalogTrack *track = &list->rows[slot].track;
     char number[6];
     char length[12];
-    number_text(number, index + 1);
+    number_text(number, index + 1 - BACK_ROWS);
     chrome_minutes_seconds(length, track->duration_ms);
     DrawText small = {.font = &FONT_NEODIAL_REGULAR_11,
                       .color = on ? palette->sel_mute : palette->mute};
     draw_text(canvas, small, (Point){14, top + 23}, number);
-    DrawText title = {.font = &FONT_INTER_REGULAR_12,
-                      .color = on ? palette->sel_ink : palette->ink,
-                      .max_width = 138};
     draw_text(canvas, title, (Point){40, top + 23}, track->title);
     small.align = DRAW_RIGHT;
     draw_text(canvas, small, (Point){226, top + 23}, length);
@@ -149,8 +168,8 @@ void tracklist_draw(Canvas *canvas, const TrackList *list, TrackListLook look)
     char label[32];
     StringBuilder builder = string_builder_make(label, sizeof label);
     string_builder_append(&builder, "ALBUM \xC2\xB7 ");
-    string_builder_append_unsigned(&builder, (uint32_t)list->list.count);
-    string_builder_append(&builder, list->list.count == 1 ? " TRACK" : " TRACKS");
+    string_builder_append_unsigned(&builder, (uint32_t)list->tracks);
+    string_builder_append(&builder, list->tracks == 1 ? " TRACK" : " TRACKS");
     chrome_status(canvas, palette, label, look.battery_percent);
     draw_header(canvas, list, look);
     canvas_fill_rect(canvas, (Rect){0, BAND_Y, SCREEN_WIDTH, BAND_HEIGHT}, palette->sel_bg);
@@ -161,5 +180,7 @@ void tracklist_draw(Canvas *canvas, const TrackList *list, TrackListLook look)
     draw_pointer_right(canvas, (Point){7, BAND_Y + 18}, 7, palette->acc);
     DrawText hint = {
         .font = &FONT_NEODIAL_REGULAR_11, .color = palette->mute, .align = DRAW_CENTER};
-    draw_text(canvas, hint, (Point){SCREEN_WIDTH / 2, 306}, "OK PLAYS \xC2\xB7 HOLD OK FOR HOME");
+    draw_text(canvas, hint, (Point){SCREEN_WIDTH / 2, 306},
+              tracklist_on_back(list) ? "OK GOES BACK \xC2\xB7 HOLD OK FOR HOME"
+                                      : "OK PLAYS \xC2\xB7 HOLD OK FOR HOME");
 }

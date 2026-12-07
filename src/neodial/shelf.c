@@ -9,16 +9,17 @@
 
 enum {
     SCREEN_WIDTH = 240,
-    CASE = 174,
-    HINGE = 14,
-    CENTRE_LEFT = 33,
-    RIGHT_FIRST = 213,
-    LEFT_FIRST = 11,
-    SLIVER = 8,
-    SPINE_WIDTH = 15,
-    RACK_PITCH = 23,
-    NEAR_INNER = 164,
-    NEAR_OUTER = 146,
+    CASE = 160,
+    HINGE = 12,
+    CENTRE_LEFT = 46,
+    RIGHT_FIRST = 212,
+    LEFT_FIRST = 28,
+    SLIVER = 0,
+    SPINE_WIDTH = 16,
+    RACK_PITCH = 24,
+    NEAR_INNER = 144,
+    NEAR_OUTER = 138,
+    TRAY_END = 3,
     SHRINK = 8,
     MID_Y = 120,
     REFLECTION = 14,
@@ -27,22 +28,33 @@ enum {
     COUNT_Y = 298,
     TAB_SIZE = 30,
     TAB_INSET = 8,
-    RIDGE_FIRST = 3,
-    RIDGE_SECOND = 6,
     DARK_BACKGROUND = 128,
     TRIG_ONE = 32767,
-    LID_TURN = 13500,
+    LID_TURN = 11500,
+    OPEN_SHIFT = 34,
+    PAGE_LINES = 5,
+    PAGE_ROWS = 16,
     LID_DEPTH = 1100,
-    DISC_RADIUS = 80,
-    DATA_RADIUS = 60,
-    HUB_RADIUS = 25,
-    HOLE_RADIUS = 10,
+    DISC_RADIUS = 74,
+    DATA_RADIUS = 55,
+    HUB_RADIUS = 23,
+    HOLE_RADIUS = 9,
     SPINE_FLOOR = 72,
+    INSET = 5,
+    KNUCKLE = 16,
+    PLASTIC_LIFT = 150,
+    EDGE_SHADE = 90,
+    REST_SHADE = 31,
+    GLARE_ALPHA = 80,
     FAR = (SHELF_REACH + 1) * MOTION_ONE
 };
 
 static const Color WHITE = COLOR_RGB(0xFF, 0xFF, 0xFF);
 static const Color BLACK = COLOR_RGB(0x00, 0x00, 0x00);
+static const Color TRAY = COLOR_RGB(0x16, 0x16, 0x18);
+static const Color HINGE_EDGE = COLOR_RGB(0x7A, 0x7A, 0x7C);
+static const Color HINGE_SOFT = COLOR_RGB(0x3F, 0x3F, 0x41);
+static const Color HINGE_LID = COLOR_RGB(0x56, 0x56, 0x57);
 
 typedef struct RackSlot {
     Quad face;
@@ -222,36 +234,53 @@ static void draw_spine(Canvas *canvas, Rect spine, Color body, bool left_side)
     int outer = left_side ? spine.x : spine.x + spine.width - 1;
     canvas_fill_rect(canvas, (Rect){inner, spine.y, 1, spine.height}, draw_fade(body, WHITE, 90));
     canvas_fill_rect(canvas, (Rect){outer, spine.y, 1, spine.height}, draw_fade(body, BLACK, 120));
-    if (spine.width >= RIDGE_SECOND + 2) {
-        Color ridge = draw_fade(body, WHITE, 45);
-        int first = left_side ? outer + RIDGE_FIRST : outer - RIDGE_FIRST;
-        int second = left_side ? outer + RIDGE_SECOND : outer - RIDGE_SECOND;
-        canvas_fill_rect(canvas, (Rect){first, spine.y + 3, 1, spine.height - 6}, ridge);
-        canvas_fill_rect(canvas, (Rect){second, spine.y + 3, 1, spine.height - 6}, ridge);
-    }
+    canvas_fill_rect(canvas, (Rect){spine.x, spine.y, spine.width, TRAY_END}, TRAY);
+    canvas_fill_rect(
+        canvas, (Rect){spine.x, spine.y + spine.height - TRAY_END, spine.width, TRAY_END}, TRAY);
 }
 
-static void draw_hinge(Canvas *canvas, Quad face, Color background)
+static void draw_hinge(Canvas *canvas, Quad face)
 {
     int width = HINGE * face.width / CASE;
     if (width < 2) {
         return;
     }
-    Color plastic = draw_fade(background, BLACK, 150);
-    Quad hinge = {.left = face.left - width,
-                  .width = width,
-                  .left_top = face.left_top - 1,
-                  .left_height = face.left_height + 2,
-                  .right_top = face.left_top - 1,
-                  .right_height = face.left_height + 2};
-    image_fill_quad(canvas, hinge, plastic);
-    if (width >= RIDGE_SECOND + 2) {
-        Color ridge = draw_fade(plastic, WHITE, 60);
-        int top = face.left_top + 2;
-        int height = face.left_height - 4;
-        canvas_fill_rect(canvas, (Rect){hinge.left + RIDGE_FIRST, top, 1, height}, ridge);
-        canvas_fill_rect(canvas, (Rect){hinge.left + RIDGE_SECOND, top, 1, height}, ridge);
-    }
+    int left = face.left - width;
+    int top = face.left_top;
+    int height = face.left_height;
+    canvas_fill_rect(canvas, (Rect){left, top, width, height}, TRAY);
+    canvas_fill_rect(canvas, (Rect){left, top, 1, height}, HINGE_EDGE);
+    canvas_fill_rect(canvas, (Rect){left + width / 3, top, 2, height}, HINGE_SOFT);
+    canvas_fill_rect(canvas, (Rect){face.left - 1, top, 1, height}, HINGE_LID);
+    int knuckle = KNUCKLE * height / CASE;
+    int lower = top + height - knuckle;
+    canvas_fill_rect(canvas, (Rect){left, top, width, knuckle}, HINGE_SOFT);
+    canvas_fill_rect(canvas, (Rect){left, lower, width, knuckle}, HINGE_SOFT);
+    canvas_fill_rect(canvas, (Rect){left, top, width, 1}, HINGE_EDGE);
+    canvas_fill_rect(canvas, (Rect){left, lower, width, 1}, HINGE_EDGE);
+}
+
+static Quad inset_quad(Quad face, int by)
+{
+    return (Quad){.left = face.left + by,
+                  .width = face.width - 2 * by,
+                  .left_top = face.left_top + by,
+                  .left_height = face.left_height - 2 * by,
+                  .right_top = face.right_top + by,
+                  .right_height = face.right_height - 2 * by};
+}
+
+static uint8_t glare_of(int32_t away)
+{
+    return away < MOTION_ONE ? (uint8_t)(GLARE_ALPHA * (MOTION_ONE - away) / MOTION_ONE) : 0;
+}
+
+static Quad draw_shell(Canvas *canvas, Quad face, const Palette *palette, uint8_t shade)
+{
+    Color plastic = draw_fade(draw_fade(palette->bg, WHITE, PLASTIC_LIFT), BLACK, shade);
+    image_fill_quad(canvas, face, draw_fade(palette->bg, BLACK, EDGE_SHADE));
+    image_fill_quad(canvas, inset_quad(face, 1), plastic);
+    return inset_quad(face, (INSET * face.width + CASE - 1) / CASE);
 }
 
 static void draw_case(Canvas *canvas, const ShelfSpine *spine, CoverArt art, int32_t distance,
@@ -268,25 +297,47 @@ static void draw_case(Canvas *canvas, const ShelfSpine *spine, CoverArt art, int
     body = draw_fade(body, BLACK, (uint8_t)(dim * 255 / COLOR_LIGHT_FULL / 4));
     draw_spine(canvas, slot.spine, body, slot.left_side);
     if (away < MOTION_ONE) {
-        draw_hinge(canvas, slot.face, palette->bg);
+        draw_hinge(canvas, slot.face);
     }
     QuadLight light = slot.left_side ? (QuadLight){slot.light_outer, slot.light_inner}
                                      : (QuadLight){slot.light_inner, slot.light_outer};
-    if (!art.present) {
-        image_fill_quad(
-            canvas, slot.face,
-            draw_fade(art.placeholder, BLACK, (uint8_t)(dim * 255 / COLOR_LIGHT_FULL / 2)));
-        return;
-    }
+    uint8_t shade = (uint8_t)(dim * 255 / COLOR_LIGHT_FULL / 2);
+    Quad booklet = draw_shell(canvas, slot.face, palette, shade);
     if (away == 0) {
-        cover_draw_smooth(canvas, art, (Point){CENTRE_LEFT + CASE / 2, MID_Y}, CASE);
+        light = (QuadLight){COLOR_LIGHT_FULL, COLOR_LIGHT_FULL};
+    }
+    if (!art.present) {
+        image_fill_quad(canvas, booklet, draw_fade(art.placeholder, BLACK, shade));
+    } else if (booklet.width > art.image.width) {
+        cover_draw_quad_smooth(canvas, art.image, booklet, light, glare_of(away));
     } else {
-        image_draw_quad_lit(canvas, art.image, slot.face, light);
+        image_draw_quad_lit(canvas, art.image, booklet, light);
+    }
+    if (!art.present) {
+        return;
     }
     if (color_luminance(palette->bg) < DARK_BACKGROUND) {
         QuadLight shine = {COLOR_LIGHT_FULL / 4, COLOR_LIGHT_FULL / 5};
         image_draw_reflection(canvas, art.image, slot.face, shine, REFLECTION);
     }
+}
+
+void shelf_draw_small_case(Canvas *canvas, CoverArt art, Rect face, const Palette *palette)
+{
+    Quad quad = {.left = face.x,
+                 .width = face.width,
+                 .left_top = face.y,
+                 .left_height = face.height,
+                 .right_top = face.y,
+                 .right_height = face.height};
+    draw_hinge(canvas, quad);
+    Quad booklet = draw_shell(canvas, quad, palette, 0);
+    if (!art.present) {
+        image_fill_quad(canvas, booklet, art.placeholder);
+        return;
+    }
+    QuadLight light = {COLOR_LIGHT_FULL, COLOR_LIGHT_FULL};
+    cover_draw_quad_smooth(canvas, art.image, booklet, light, GLARE_ALPHA / 2);
 }
 
 static int32_t open_amount(const Shelf *shelf, uint32_t now_ms)
@@ -299,7 +350,7 @@ static int32_t open_amount(const Shelf *shelf, uint32_t now_ms)
 
 static void draw_tray(Canvas *canvas, Rect tray, Color album)
 {
-    Color plastic = COLOR_RGB(0x16, 0x16, 0x18);
+    Color plastic = TRAY;
     canvas_fill_rect(canvas, tray, plastic);
     Point centre = {tray.x + tray.width / 2, tray.y + tray.height / 2};
     Color silver = COLOR_RGB(0xD9, 0xDB, 0xDE);
@@ -311,7 +362,31 @@ static void draw_tray(Canvas *canvas, Rect tray, Color album)
     draw_disc(canvas, centre, 2 * HOLE_RADIUS, plastic);
 }
 
-static void draw_lid(Canvas *canvas, CoverArt art, Color album, int32_t amount)
+static void draw_page(Canvas *canvas, Quad page, Color paper)
+{
+    image_fill_quad(canvas, page, paper);
+    for (int line = 0; line < PAGE_LINES; line++) {
+        bool heading = line == 0;
+        int32_t from = MOTION_ONE / 5;
+        int32_t to = heading ? MOTION_ONE / 2 : MOTION_ONE * 4 / 5;
+        int row = 3 + 2 * line;
+        int thick = heading ? 3 : 1;
+        Quad text = {
+            .left = page.left + (int)(page.width * from / MOTION_ONE),
+            .width = (int)(page.width * (to - from) / MOTION_ONE),
+            .left_top = lerp(page.left_top, page.right_top, from) +
+                        lerp(page.left_height, page.right_height, from) * row / PAGE_ROWS,
+            .left_height = thick,
+            .right_top = lerp(page.left_top, page.right_top, to) +
+                         lerp(page.left_height, page.right_height, to) * row / PAGE_ROWS,
+            .right_height = thick,
+        };
+        image_fill_quad(canvas, text, draw_fade(paper, BLACK, heading ? 150 : 70));
+    }
+}
+
+static void draw_lid(Canvas *canvas, CoverArt art, Color album, int32_t amount,
+                     const Palette *palette, int hinge_x)
 {
     int angle = (int)(amount * LID_TURN / MOTION_ONE);
     int cosine = draw_cos(angle);
@@ -324,7 +399,7 @@ static void draw_lid(Canvas *canvas, CoverArt art, Color album, int32_t amount)
     int hinge_top = MID_Y - CASE / 2;
     int free_top = MID_Y - near / 2;
     if (reach > 0) {
-        Quad lid = {.left = CENTRE_LEFT,
+        Quad lid = {.left = hinge_x,
                     .width = reach,
                     .left_top = hinge_top,
                     .left_height = CASE,
@@ -332,36 +407,38 @@ static void draw_lid(Canvas *canvas, CoverArt art, Color album, int32_t amount)
                     .right_height = near};
         uint16_t light =
             (uint16_t)(COLOR_LIGHT_FULL / 2 + COLOR_LIGHT_FULL / 2 * cosine / TRIG_ONE);
+        Quad booklet = draw_shell(canvas, lid, palette, REST_SHADE);
         if (art.present) {
-            image_draw_quad_lit(canvas, art.image, lid, (QuadLight){light, light});
+            cover_draw_quad_smooth(canvas, art.image, booklet, (QuadLight){light, light},
+                                   glare_of(amount));
         } else {
-            image_fill_quad(canvas, lid, art.placeholder);
+            image_fill_quad(canvas, booklet, art.placeholder);
         }
         return;
     }
-    Quad inside = {.left = CENTRE_LEFT + reach,
+    Quad inside = {.left = hinge_x + reach,
                    .width = -reach,
                    .left_top = free_top,
                    .left_height = near,
                    .right_top = hinge_top,
                    .right_height = CASE};
-    image_fill_quad(canvas, inside, draw_fade(COLOR_RGB(0xF2, 0xF0, 0xEA), album, 40));
+    draw_page(canvas, draw_shell(canvas, inside, palette, REST_SHADE),
+              draw_fade(COLOR_RGB(0xF2, 0xF0, 0xEA), album, 64));
 }
 
 static void draw_open_case(Canvas *canvas, const Shelf *shelf, const ShelfSpine *spine,
                            CoverArt art, const ShelfLook *look)
 {
-    Rect tray = {CENTRE_LEFT, MID_Y - CASE / 2, CASE, CASE};
-    draw_hinge(canvas,
-               (Quad){.left = CENTRE_LEFT,
-                      .width = CASE,
-                      .left_top = tray.y,
-                      .left_height = CASE,
-                      .right_top = tray.y,
-                      .right_height = CASE},
-               look->palette->bg);
+    int32_t amount = open_amount(shelf, look->now_ms);
+    Rect tray = {lerp(CENTRE_LEFT, CENTRE_LEFT + OPEN_SHIFT, amount), MID_Y - CASE / 2, CASE, CASE};
     draw_tray(canvas, tray, spine->color);
-    draw_lid(canvas, art, spine->color, open_amount(shelf, look->now_ms));
+    draw_lid(canvas, art, spine->color, amount, look->palette, tray.x);
+    draw_hinge(canvas, (Quad){.left = tray.x,
+                              .width = CASE,
+                              .left_top = tray.y,
+                              .left_height = CASE,
+                              .right_top = tray.y,
+                              .right_height = CASE});
 }
 
 static CoverArt art_for(const Shelf *shelf, const ShelfLook *look, int index,

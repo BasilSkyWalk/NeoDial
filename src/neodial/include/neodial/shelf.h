@@ -16,7 +16,7 @@ enum {
     SHELF_REACH = 3,
     SHELF_COVERS = 2 * SHELF_REACH + 1,
     SHELF_LETTERS_MS = 700,
-    SHELF_OPEN_MS = 340,
+    SHELF_OPEN_MS = 560,
     SHELF_OPEN_HOLD_MS = 60
 };
 
@@ -59,3 +59,4 @@ bool shelf_opened(const Shelf *shelf, uint32_t now_ms);
 void shelf_end_open(Shelf *shelf);
 bool shelf_animating(const Shelf *shelf, uint32_t now_ms);
 void shelf_draw(Canvas *canvas, const Shelf *shelf, ShelfLook look);
+void shelf_draw_small_case(Canvas *canvas, CoverArt art, Rect face, const Palette *palette);
