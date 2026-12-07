@@ -319,6 +319,24 @@ static void draw_case(Canvas *canvas, const ShelfSpine *spine, CoverArt art, int
     }
 }
 
+void shelf_draw_small_case(Canvas *canvas, CoverArt art, Rect face, const Palette *palette)
+{
+    Quad quad = {.left = face.x,
+                 .width = face.width,
+                 .left_top = face.y,
+                 .left_height = face.height,
+                 .right_top = face.y,
+                 .right_height = face.height};
+    draw_hinge(canvas, quad);
+    Quad booklet = draw_shell(canvas, quad, palette, 0);
+    if (!art.present) {
+        image_fill_quad(canvas, booklet, art.placeholder);
+        return;
+    }
+    QuadLight light = {COLOR_LIGHT_FULL, COLOR_LIGHT_FULL};
+    cover_draw_quad_smooth(canvas, art.image, booklet, light, GLARE_ALPHA / 2);
+}
+
 static int32_t open_amount(const Shelf *shelf, uint32_t now_ms)
 {
     uint32_t elapsed = now_ms - shelf->opening_since_ms;

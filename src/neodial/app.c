@@ -359,7 +359,6 @@ static void refresh_shelf(void)
     HomeShelf *shelf = &app.view.shelf;
     BrowseQuery albums = browse_root_query(BROWSE_ALBUMS);
     shelf->albums = catalog_count(library(), albums);
-    shelf->current = (uint32_t)app.shelf_position;
     uint16_t index;
     CatalogAlbum album;
     if (shelf->albums == 0 ||
@@ -375,19 +374,6 @@ static void refresh_shelf(void)
         string_builder_append_unsigned(&builder, album.year);
     }
     catalog_join(shelf->detail, sizeof shelf->detail, album.artist, year);
-}
-
-static void refresh_strip(void)
-{
-    BrowseQuery albums = browse_root_query(BROWSE_ALBUMS);
-    uint32_t count = catalog_count(library(), albums);
-    uint32_t shown = count < HOME_STRIP_ALBUMS ? count : HOME_STRIP_ALBUMS;
-    for (uint32_t bar = 0; bar < shown; bar++) {
-        uint16_t album = 0;
-        uint32_t position = (uint32_t)((uint64_t)bar * count / shown);
-        (void)catalog_index_at(library(), albums, position, &album);
-        app.view.shelf.strip[bar] = album_color(album);
-    }
 }
 
 static void refresh_library_totals(void)
@@ -2536,7 +2522,6 @@ ECHO_STARTUP_CODE static void start_up(void)
     ensure_colors();
     ensure_stations();
     refresh_library_totals();
-    refresh_strip();
     refresh_view();
 }
 

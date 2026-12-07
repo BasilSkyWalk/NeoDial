@@ -236,7 +236,7 @@ Home is the root. Every other screen is pushed from Home or from a screen above 
   |---|---|
   | Playing | Square cover, title, artist · album, elapsed / length, format. Label: NOW PLAYING, NOW PLAYING · station name, or PAUSED. |
   | Radio | RADIO · ON AIR or TUNING, the station name large, the song on air and its artist, a small band with the needle and neighbouring station names. |
-  | Shelf | The album where you left the Shelf, with its cover, play count and last played, and a strip of album colours with the current one taller. With more than 104 albums the strip samples evenly across the whole collection and marks the bar nearest the current album. |
+  | Shelf | The album where you left the Shelf: its cover in a small jewel case, with its title, artist and year beside it. |
   | Library | LIBRARY, the number of songs, artists, albums and playlists, and PLUS GENRES AND FOLDERS. |
   | Books / Podcasts | What's in progress and how far, or new episodes. |
   | Settings | Bluetooth, Equalizer, Sleep timer (counting down when set) and Battery. |

@@ -59,3 +59,4 @@ bool shelf_opened(const Shelf *shelf, uint32_t now_ms);
 void shelf_end_open(Shelf *shelf);
 bool shelf_animating(const Shelf *shelf, uint32_t now_ms);
 void shelf_draw(Canvas *canvas, const Shelf *shelf, ShelfLook look);
+void shelf_draw_small_case(Canvas *canvas, CoverArt art, Rect face, const Palette *palette);
