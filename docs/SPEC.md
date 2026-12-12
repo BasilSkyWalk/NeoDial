@@ -122,6 +122,7 @@ Keep to the engine's rules inside NeoDial too: no heap, static screen instances,
 
 - Rockchip RKnano (RKnanoD family), two Cortex-M3 cores. Core 0 runs the app @0x0305xxxx; core 1 DSP @0x0100xxxx decodes.
 - 2-inch 240 × 320 RGB565 panel, 456 bitmaps, used upright, with its own image memory: there is **no framebuffer**. EchoPod draws in strips (`gfx/strip_renderer`) and can redraw only what changed (`gfx/frame_diff`).
+- DSP overlays: MP3 (libMad), WMA, AAC, WAV, FLAC (+ hardware engine @0x01060000), Ogg Vorbis, ALAC, APE, DSD (DFF/DSF)
 - A mechanical wheel read as a quadrature encoder on GPIO2.12/2.13, plus a centre OK button on GPIO2.14. The wheel turns; it has no up/down/left/right clicks.
 - Side buttons: power (the orange one on the silver model), vol +, vol −, read through the ADC ladder.
 - One CS43198 DAC, a 3.5 mm output only.
