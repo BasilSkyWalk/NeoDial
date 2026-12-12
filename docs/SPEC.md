@@ -21,7 +21,7 @@ NeoDial lives in **its own repo** and uses **echopod as its engine**. Since 2026
 
 ## 1. Summary
 
-The Neo's wheel physically turns, with clicks you can feel. NeoDial treats it as a dial rather than as an iPod click wheel. Every screen follows one rule: **a fixed orange pointer stays put, and the content moves one step per click under it.** Turning only ever looks; pressing OK is what acts.
+The Neo's wheel physically turns, with clicks when scrolling that you can feel. NeoDial treats it as a dial rather than as an iPod click wheel. Every screen follows one rule: **a fixed orange pointer stays put, and the content moves one step per click under it.** Turning only ever looks; pressing OK is what acts.
 
 What makes it different from other firmware:
 
@@ -120,8 +120,8 @@ Keep to the engine's rules inside NeoDial too: no heap, static screen instances,
 
 **Known**
 
-- Rockchip RKnano (RKnanoD family), two Cortex-M3 cores. Core 0 runs the app; core 1 decodes.
-- 2-inch 240 × 320 RGB565 panel, used upright, with its own image memory: there is **no framebuffer**. EchoPod draws in strips (`gfx/strip_renderer`) and can redraw only what changed (`gfx/frame_diff`).
+- Rockchip RKnano (RKnanoD family), two Cortex-M3 cores. Core 0 runs the app @0x0305xxxx; core 1 DSP @0x0100xxxx decodes.
+- 2-inch 240 × 320 RGB565 panel, 456 bitmaps, used upright, with its own image memory: there is **no framebuffer**. EchoPod draws in strips (`gfx/strip_renderer`) and can redraw only what changed (`gfx/frame_diff`).
 - A mechanical wheel read as a quadrature encoder on GPIO2.12/2.13, plus a centre OK button on GPIO2.14. The wheel turns; it has no up/down/left/right clicks.
 - Side buttons: power (the orange one on the silver model), vol +, vol −, read through the ADC ladder.
 - One CS43198 DAC, a 3.5 mm output only.
