@@ -45,6 +45,21 @@ static int32_t resting_position(const Home *home)
     return home_index_of(home, home->selected) * MOTION_ONE + home->nudge * HOME_NUDGE;
 }
 
+int32_t home_distance(const Home *home, int32_t from, int32_t to)
+{
+    int32_t span = home->sources.count * MOTION_ONE;
+    if (span <= 0) {
+        return to - from;
+    }
+    int32_t away = (to - from) % span;
+    if (away >= span / 2) {
+        away -= span;
+    } else if (away < -span / 2) {
+        away += span;
+    }
+    return away;
+}
+
 void home_init(Home *home, HomeSources sources, HomeSource selected, uint32_t now_ms)
 {
     *home = (Home){.sources = sources, .readout_since_ms = now_ms};
@@ -55,7 +70,8 @@ void home_init(Home *home, HomeSources sources, HomeSource selected, uint32_t no
 
 void home_set_sources(Home *home, HomeSources sources)
 {
-    int32_t offset = home->position - home_index_of(home, home->selected) * MOTION_ONE;
+    int32_t offset =
+        home_distance(home, home_index_of(home, home->selected) * MOTION_ONE, home->position);
     home->sources = sources;
     home->selected = nearest_shown(home, home->selected);
     home->readout = nearest_shown(home, home->readout);
@@ -73,20 +89,14 @@ void home_point_at(Home *home, HomeSource source, uint32_t now_ms)
 
 static void move_selection(Home *home, int direction)
 {
-    int index = home_index_of(home, home->selected) + direction;
-    if (index >= 0 && index < home->sources.count) {
-        home->selected = home->sources.list[index];
-    }
+    int count = home->sources.count;
+    int index = (home_index_of(home, home->selected) + direction + count) % count;
+    home->selected = home->sources.list[index];
 }
 
 void home_turn(Home *home, int direction, uint32_t now_ms)
 {
     int step = direction > 0 ? 1 : -1;
-    int next = home_index_of(home, home->selected) + step;
-    if (next < 0 || next >= home->sources.count) {
-        home->nudge = 0;
-        return;
-    }
     home->nudge += step;
     home->last_click_ms = now_ms;
     if (home->nudge >= HOME_CLICKS_PER_SOURCE || home->nudge <= -HOME_CLICKS_PER_SOURCE) {
@@ -102,7 +112,9 @@ void home_update(Home *home, uint32_t now_ms, uint32_t fraction)
         home->readout = home->selected;
         home->readout_since_ms = now_ms;
     }
-    home->position = motion_approach(home->position, resting_position(home), fraction);
+    int32_t target = home->position + home_distance(home, home->position, resting_position(home));
+    int32_t moved = motion_approach(home->position, target, fraction);
+    home->position = resting_position(home) - home_distance(home, moved, resting_position(home));
 }
 
 uint8_t home_readout_alpha(const Home *home, uint32_t now_ms)

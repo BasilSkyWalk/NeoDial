@@ -273,12 +273,15 @@ static void an_album_opens_on_its_first_song_under_a_back_row(void)
     CHECK(!list.rows[list.list.selected - 1 - list.window_first].valid);
 }
 
-static void turning_up_reaches_back_and_down_picks_later_songs(void)
+static void turning_up_reaches_back_then_wraps_and_down_picks_later_songs(void)
 {
     TrackList list = first_album();
     pointer_list_turn(&list.list, -1);
     CHECK(tracklist_on_back(&list));
     pointer_list_turn(&list.list, -1);
+    CHECK(!tracklist_on_back(&list));
+    CHECK_EQUAL((uint32_t)list.tracks - 1, tracklist_track_position(&list));
+    pointer_list_turn(&list.list, 1);
     CHECK(tracklist_on_back(&list));
     pointer_list_turn(&list.list, 3);
     CHECK(!tracklist_on_back(&list));
@@ -297,5 +300,5 @@ int main(void)
               playlists_open_their_songs, a_fast_spin_jumps_a_letter_at_a_time,
               lists_in_their_own_order_have_no_letters,
               an_album_opens_on_its_first_song_under_a_back_row,
-              turning_up_reaches_back_and_down_picks_later_songs);
+              turning_up_reaches_back_then_wraps_and_down_picks_later_songs);
 }

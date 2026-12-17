@@ -300,37 +300,23 @@ static void draw_readout(const Readout *readout, HomeSource source)
 
 static int offset_of(const Home *home, int index_thousandths)
 {
-    return (int)(((int64_t)index_thousandths - home->position) * DEGREES_PER_SOURCE / MOTION_ONE);
+    int32_t away = home_distance(home, home->position, index_thousandths);
+    return (int)((int64_t)away * DEGREES_PER_SOURCE / MOTION_ONE);
 }
 
 static void draw_ticks(Canvas *canvas, const Home *home, const Palette *palette)
 {
     DrawPolar outer = {DIAL_X, DIAL_Y, DIAL_RADIUS};
-    int last = TICKS_PER_SOURCE * (home->sources.count - 1);
-    for (int tick = -2; tick <= last + 2; tick++) {
+    int ticks = TICKS_PER_SOURCE * home->sources.count;
+    for (int tick = 0; tick < ticks; tick++) {
         int angle = offset_of(home, tick * MOTION_ONE / TICKS_PER_SOURCE);
         if (angle > VISIBLE_DEGREES || angle < -VISIBLE_DEGREES) {
             continue;
         }
-        bool major = tick % TICKS_PER_SOURCE == 0 && tick >= 0 && tick <= last;
+        bool major = tick % TICKS_PER_SOURCE == 0;
         DrawPolar inner = {DIAL_X, DIAL_Y, DIAL_RADIUS - (major ? 10 : 4)};
         draw_line(canvas, draw_polar_point(outer, angle), draw_polar_point(inner, angle),
                   major ? palette->ink : palette->mute);
-    }
-}
-
-static void draw_end_stops(Canvas *canvas, const Home *home, const Palette *palette)
-{
-    int ends[2] = {-600, (home->sources.count - 1) * MOTION_ONE + 600};
-    for (int end = 0; end < 2; end++) {
-        int angle = offset_of(home, ends[end]);
-        if (angle > VISIBLE_DEGREES || angle < -VISIBLE_DEGREES) {
-            continue;
-        }
-        DrawPolar from = {DIAL_X, DIAL_Y, DIAL_RADIUS};
-        DrawPolar to = {DIAL_X, DIAL_Y, DIAL_RADIUS + 8};
-        draw_thick_line(canvas, draw_polar_point(from, angle), draw_polar_point(to, angle),
-                        palette->ink);
     }
 }
 
@@ -346,7 +332,7 @@ static void draw_source_names(Canvas *canvas, const Home *home, const Palette *p
 {
     DrawPolar ring = {DIAL_X, DIAL_Y, LABEL_RADIUS};
     for (int index = 0; index < home->sources.count; index++) {
-        int away = index * MOTION_ONE - home->position;
+        int away = home_distance(home, home->position, index * MOTION_ONE);
         if (away > LABEL_REACH || away < -LABEL_REACH) {
             continue;
         }
@@ -374,7 +360,8 @@ static void draw_pointer_and_dots(Canvas *canvas, const Home *home, const Palett
     draw_thick_line(canvas, (Point){119, 224}, (Point){119, 234}, palette->acc);
     int count = home->sources.count;
     int first = 120 - (count - 1) * 5;
-    int current = (home->position + MOTION_ONE / 2) / MOTION_ONE;
+    int32_t span = count * MOTION_ONE;
+    int current = (int)(((home->position + MOTION_ONE / 2) % span + span) % span / MOTION_ONE);
     for (int index = 0; index < count; index++) {
         bool on = index == current;
         draw_disc(canvas, (Point){first + index * 10, DOTS_Y}, on ? 5 : 4,
@@ -391,7 +378,6 @@ void home_view_draw(Canvas *canvas, const Home *home, const HomeView *view, uint
     draw_readout(&readout, home->readout);
     draw_arc(canvas, (DrawPolar){DIAL_X, DIAL_Y, DIAL_RADIUS}, -ARC_HALF, ARC_HALF, palette->ink);
     draw_ticks(canvas, home, palette);
-    draw_end_stops(canvas, home, palette);
     draw_source_names(canvas, home, palette);
     draw_pointer_and_dots(canvas, home, palette);
 }

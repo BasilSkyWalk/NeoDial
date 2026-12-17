@@ -3,15 +3,48 @@
 #include "neodial/pointer_list.h"
 #include "neodial/shelf.h"
 
-static void a_list_starts_on_its_selection_and_stays_inside(void)
+static void a_list_starts_on_its_selection_inside_the_list(void)
 {
     PointerList list;
     pointer_list_init(&list, 5, 9);
     CHECK_EQUAL(4, list.selected);
-    pointer_list_turn(&list, 3);
-    CHECK_EQUAL(4, list.selected);
-    pointer_list_turn(&list, -10);
+}
+
+static void a_big_step_stops_at_the_end_before_wrapping(void)
+{
+    PointerList list;
+    pointer_list_init(&list, 10, 7);
+    pointer_list_turn(&list, 4);
+    CHECK_EQUAL(9, list.selected);
+    pointer_list_turn(&list, -20);
     CHECK_EQUAL(0, list.selected);
+}
+
+static void turning_on_from_the_last_row_wraps_to_the_first(void)
+{
+    PointerList list;
+    pointer_list_init(&list, 5, 4);
+    pointer_list_turn(&list, 1);
+    CHECK_EQUAL(0, list.selected);
+    CHECK_EQUAL(MOTION_ONE, pointer_list_offset(&list, 0));
+}
+
+static void turning_back_from_the_first_row_wraps_to_the_last(void)
+{
+    PointerList list;
+    pointer_list_init(&list, 5, 0);
+    pointer_list_turn(&list, -1);
+    CHECK_EQUAL(4, list.selected);
+    CHECK_EQUAL(-MOTION_ONE, pointer_list_offset(&list, 4));
+}
+
+static void a_single_row_does_not_wrap(void)
+{
+    PointerList list;
+    pointer_list_init(&list, 1, 0);
+    pointer_list_turn(&list, 1);
+    CHECK_EQUAL(0, list.selected);
+    CHECK_EQUAL(0, list.position);
 }
 
 static void a_list_eases_to_its_selection(void)
@@ -45,6 +78,10 @@ static void shelf_letters_come_from_the_first_letter(void)
 
 int main(void)
 {
-    CHECK_RUN(a_list_starts_on_its_selection_and_stays_inside, a_list_eases_to_its_selection,
-              an_empty_list_has_nothing_to_select, shelf_letters_come_from_the_first_letter);
+    CHECK_RUN(a_list_starts_on_its_selection_inside_the_list,
+              a_big_step_stops_at_the_end_before_wrapping,
+              turning_on_from_the_last_row_wraps_to_the_first,
+              turning_back_from_the_first_row_wraps_to_the_last, a_single_row_does_not_wrap,
+              a_list_eases_to_its_selection, an_empty_list_has_nothing_to_select,
+              shelf_letters_come_from_the_first_letter);
 }

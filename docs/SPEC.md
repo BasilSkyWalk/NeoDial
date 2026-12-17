@@ -172,6 +172,13 @@ Details, timings and the hold pill: `docs/now-playing.md` section 9. There's no 
 - On Radio and the Shelf, a fast click moves 2 steps. In the Library's A–Z lists a fast click jumps a letter (section 7.6); in its other lists it moves 4 rows.
 - On the Shelf, fast clicks show the letter tab for 700 ms after the last fast click (section 7.4).
 
+### 5.3.1 Wrapping round
+
+- Home and every list (Settings, the Library, track lists, the Shelf, Bluetooth, Time and date, the station editor) loop round at both ends: turning on past the last item comes back to the first, and turning back past the first goes to the last.
+- A step of more than one (a fast click) stops on the last or first item; the next click wraps. So a fast spin always shows you the end before it starts again.
+- Moving a station in the editor doesn't wrap: the station stays inside the band order. Setting the Year in Time and date stays on Year instead of wrapping to Back.
+- Now Playing's control dial already loops. Its grabbed Position, Queue and Shuffle/Repeat scales still stop at their ends (`docs/now-playing.md`), and so does the Radio band.
+
 ### 5.4 Motion
 
 - Positions ease toward their target with `x += (target − x) · (1 − e^(−16·dt))`, snapping when within 0.002.
@@ -225,12 +232,12 @@ Home is the root. Every other screen is pushed from Home or from a screen above 
 
 ### 7.1 Home
 
-- **Selector**: a circle centred at (120, 430), radius 206, of which the top arc shows. Sources sit 30° apart. Labels at radius 176: the one under the pointer at 24 px in `ink`, its neighbours at 12 px in `mute`. Minor ticks every 7.5°, a major tick at each source, a thick end-stop past the first and last source. Orange pointer fixed at the top. A row of dots near the bottom shows position.
+- **Selector**: a circle centred at (120, 430), radius 206, of which the top arc shows. Sources sit 30° apart. Labels at radius 176: the one under the pointer at 24 px in `ink`, its neighbours at 12 px in `mute`. Minor ticks every 7.5°, a major tick at each source. The scale is a loop: after Settings comes Library again, with no end-stop. Orange pointer fixed at the top. A row of dots near the bottom shows position.
 - **Sources, in order**: Library · Shelf · Playing · Radio · Books · Podcasts · Settings.
   - Playing appears only when a track is loaded.
   - Books and Podcasts appear only when the card has some. Library is always there.
   - _Decide (phase 2):_ let people hide and reorder sources from Settings.
-- **Two clicks per source.** A single click nudges the scale 30% of the way and rests there, still on its source (OK opens it); a click back returns it. The second click in the same direction moves to the next source. The selector stops at the ends; it doesn't wrap.
+- **Two clicks per source.** A single click nudges the scale 30% of the way and rests there, still on its source (OK opens it); a click back returns it. The second click in the same direction moves to the next source. The selector wraps round in both directions, taking the short way.
 - **Readout** (top half, y 28–160) for the source under the pointer:
 
   | Source | Readout |

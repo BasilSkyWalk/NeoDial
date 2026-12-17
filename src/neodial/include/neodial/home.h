@@ -45,5 +45,6 @@ void home_point_at(Home *home, HomeSource source, uint32_t now_ms);
 void home_turn(Home *home, int direction, uint32_t now_ms);
 void home_update(Home *home, uint32_t now_ms, uint32_t fraction);
 int home_index_of(const Home *home, HomeSource source);
+int32_t home_distance(const Home *home, int32_t from, int32_t to);
 uint8_t home_readout_alpha(const Home *home, uint32_t now_ms);
 HomeSource home_wake_source(bool playing);

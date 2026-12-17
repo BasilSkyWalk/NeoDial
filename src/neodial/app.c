@@ -751,7 +751,9 @@ static void clock_ok(void)
             show_toast("Can't set the clock");
         }
         refresh_clock_and_battery();
-        row_list_turn(&app.clock_list, 1);
+        if (app.clock_list.list.selected < CLOCK_SETUP_ROWS - 1) {
+            row_list_turn(&app.clock_list, 1);
+        }
     }
     row_list_refresh(&app.clock_list);
 }
