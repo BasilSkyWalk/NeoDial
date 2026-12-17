@@ -42,11 +42,13 @@ NeoDial installs the highest-numbered `DP3_Vnnn.IMG` it finds. Once it's install
 
 Spinning the wheel fast moves further: two albums at a time on the Shelf, a letter at a time in the Library's A–Z lists.
 
+Every menu and list loops round: turning on past the last item comes back to the first, and turning back from the first goes to the last. A fast spin stops on the last item first, so you see the end before it wraps.
+
 Music keeps playing with the screen off, and the wheel does nothing then, so it's safe in a pocket.
 
 ## Home
 
-Home is a dial of sources. Turning moves the scale: one click nudges it, a second click in the same direction moves to the next source. The top half shows what's on the source under the pointer. OK opens it.
+Home is a dial of sources. Turning moves the scale: one click nudges it, a second click in the same direction moves to the next source. The dial loops, so turning on past Settings comes back to Library. The top half shows what's on the source under the pointer. OK opens it.
 
 The sources are Library, Shelf, Playing (while something is loaded), Radio, Books and Podcasts (when the card has some), and Settings.
 

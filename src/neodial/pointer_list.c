@@ -16,9 +16,24 @@ void pointer_list_init(PointerList *list, int count, int selected)
     list->position = list->selected * MOTION_ONE;
 }
 
+static void wrap_to(PointerList *list, int index, int arriving)
+{
+    list->selected = index;
+    list->position = (index - arriving) * MOTION_ONE;
+}
+
 void pointer_list_turn(PointerList *list, int steps)
 {
-    list->selected = clamp_index(list->selected + steps, list->count);
+    int target = clamp_index(list->selected + steps, list->count);
+    if (target != list->selected || steps == 0 || list->count < 2) {
+        list->selected = target;
+        return;
+    }
+    if (steps > 0) {
+        wrap_to(list, 0, 1);
+    } else {
+        wrap_to(list, list->count - 1, -1);
+    }
 }
 
 void pointer_list_update(PointerList *list, uint32_t fraction)
