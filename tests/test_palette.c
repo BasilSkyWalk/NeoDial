@@ -22,6 +22,8 @@ int main(void)
     check_color("ink bg", ink->bg, COLOR_RGB(0x15, 0x14, 0x12));
     check_color("ink accent", ink->acc, COLOR_RGB(0xF0, 0x64, 0x3A));
     check_color("ink text is paper bg", ink->ink, paper->bg);
+    check_color("paper key", paper->key, COLOR_RGB(0x3D, 0x3A, 0x35));
+    check_color("ink key", ink->key, COLOR_RGB(0xC2, 0xBD, 0xB3));
     check_color("unknown kind is paper", palette_of((PaletteKind)99)->bg, paper->bg);
     check_color("auto at night", palette_of(palette_for_hour(PALETTE_AUTO, 22))->bg, ink->bg);
     check_color("auto before dawn", palette_of(palette_for_hour(PALETTE_AUTO, 3))->bg, ink->bg);

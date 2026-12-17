@@ -192,6 +192,7 @@ Two palettes. Default follows the finish: Paper for the silver Neo, Ink for the 
 | `bg` | `#ECE8DF` | `#151412` | Background |
 | `ink` | `#1C1B19` | `#ECE8DF` | Main text, scale, played part of the progress bar |
 | `mute` | `#66615A` | `#958F84` | Secondary text, minor ticks |
+| `key` | `#3D3A35` | `#C2BDB3` | Setting names in the Settings and Library readouts and in Settings-style lists, a step darker than `mute` so the status reads clearly on the Neo's screen |
 | `faint` | `#CBC5B8` | `#38352F` | Rest of the progress bar, dividers, arcs |
 | `acc` | `#E4572E` | `#F0643A` | The pointer, playhead, warnings, live dot. Nothing else. |
 | `selBg` | `#1C1B19` | `#ECE8DF` | Selected row band |

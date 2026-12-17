@@ -18,6 +18,7 @@ typedef struct Palette {
     Color bg;
     Color ink;
     Color mute;
+    Color key;
     Color faint;
     Color acc;
     Color sel_bg;

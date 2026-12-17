@@ -123,7 +123,7 @@ static void settings_row(const Readout *readout, int row, const char *key, const
 {
     const Palette *palette = readout->view->palette;
     int baseline = 74 + row * 24;
-    DrawText name = {.font = &FONT_INTER_REGULAR_12, .color = palette->mute};
+    DrawText name = {.font = &FONT_INTER_REGULAR_12, .color = palette->key};
     text(readout, name, (Point){16, baseline}, key);
     DrawText shown = {.font = &FONT_INTER_REGULAR_12, .color = palette->ink, .align = DRAW_RIGHT};
     text(readout, shown, (Point){224, baseline}, value);

@@ -118,7 +118,7 @@ static void draw_compact_row(Canvas *canvas, const RowList *screen, int index,
     int top = COMPACT_BAND_Y + (int)(distance * COMPACT_PITCH / MOTION_ONE);
     bool on = distance > -NEAR && distance < NEAR;
     DrawText key = {.font = on ? &FONT_INTER_SEMIBOLD_16 : &FONT_INTER_REGULAR_12,
-                    .color = on ? palette->sel_ink : palette->mute,
+                    .color = on ? palette->sel_ink : palette->key,
                     .max_width = 130};
     draw_text(canvas, key, (Point){14, top + 23}, row->title);
     DrawText value = {.font = &FONT_INTER_REGULAR_12,
